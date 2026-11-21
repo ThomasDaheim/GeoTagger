@@ -35,22 +35,22 @@ final class FilterSettings {
     }
 
     /**
-     * @return the stored filter - ANY for each group never stored or with an unknown value (e.g. from before plan 7)
+     * @return the stored filter - ANY for each group never stored or with an unknown value (e.g. from before plan 7);
+     * the status always ANY: nothing is changed right after loading, a restored "Changed" would show an empty list
+     * (final review of plan 7)
      */
     static FileFilter load() {
         return new FileFilter(GeoTaggerPreferences.FILTER_COORDINATES.getAsType(), GeoTaggerPreferences.FILTER_PLACE.getAsType(),
-                GeoTaggerPreferences.FILTER_ALTITUDE.getAsType(), GeoTaggerPreferences.FILTER_STATUS.getAsType(),
-                GeoTaggerPreferences.FILTER_KIND.getAsType());
+                GeoTaggerPreferences.FILTER_ALTITUDE.getAsType(), FileFilter.Change.ANY, GeoTaggerPreferences.FILTER_KIND.getAsType());
     }
 
     /**
-     * @param filter the filter to restore at the next start
+     * @param filter the filter to restore at the next start - all but the status
      */
     static void store(FileFilter filter) {
         GeoTaggerPreferences.FILTER_COORDINATES.put(filter.coordinates());
         GeoTaggerPreferences.FILTER_PLACE.put(filter.place());
         GeoTaggerPreferences.FILTER_ALTITUDE.put(filter.altitude());
-        GeoTaggerPreferences.FILTER_STATUS.put(filter.status());
         GeoTaggerPreferences.FILTER_KIND.put(filter.kind());
     }
 }

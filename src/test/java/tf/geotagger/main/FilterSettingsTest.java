@@ -50,11 +50,19 @@ class FilterSettingsTest {
 
     @Test
     void storedFilterComesBack() {
-        final FileFilter filter = new FileFilter(Presence.WITH, Presence.WITHOUT, Presence.WITH, Change.CHANGED, Kind.RAW);
+        final FileFilter filter = new FileFilter(Presence.WITH, Presence.WITHOUT, Presence.WITH, Change.ANY, Kind.RAW);
 
         FilterSettings.store(filter);
 
         assertEquals(filter, FilterSettings.load());
+    }
+
+    @Test
+    void statusIsNotRestored() {
+        // final review of plan 7: nothing is changed right after loading - a restored "Changed" gave an empty list
+        FilterSettings.store(new FileFilter(Presence.WITH, Presence.ANY, Presence.ANY, Change.CHANGED, Kind.ANY));
+
+        assertEquals(new FileFilter(Presence.WITH, Presence.ANY, Presence.ANY, Change.ANY, Kind.ANY), FilterSettings.load());
     }
 
     @Test

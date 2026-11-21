@@ -85,7 +85,6 @@ public enum GeoTaggerPreferences implements ITypedPreference {
     FILTER_COORDINATES("filterCoordinates", FileFilter.Presence.ANY.name(), FileFilter.Presence.class),
     FILTER_PLACE("filterPlace", FileFilter.Presence.ANY.name(), FileFilter.Presence.class),
     FILTER_ALTITUDE("filterAltitude", FileFilter.Presence.ANY.name(), FileFilter.Presence.class),
-    FILTER_STATUS("filterStatus", FileFilter.Change.ANY.name(), FileFilter.Change.class),
     FILTER_KIND("filterKind", FileFilter.Kind.ANY.name(), FileFilter.Kind.class),
     RECENT_FOLDER("recentFolder", System.getProperty("user.home"), String.class),
     INCLUDE_SUBFOLDERS("includeSubfolders", Boolean.toString(false), Boolean.class);

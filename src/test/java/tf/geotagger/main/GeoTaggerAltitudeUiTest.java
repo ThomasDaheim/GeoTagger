@@ -355,6 +355,26 @@ class GeoTaggerAltitudeUiTest {
     }
 
     @Test
+    void declinedUpgradeIsNotAskedAgain(FxRobot robot) throws TimeoutException, IOException {
+        // final review of plan 7: "No" to an upgrade was asked again on every run of the session
+        GeoTaggerPreferences.SRTM_DOWNLOAD_FORMAT.put(SrtmFormat.SRTM1);
+        answer = false;
+        tileInFolder();
+        loadImages(robot);
+        selectOnly(robot);
+
+        findAltitudes(robot);
+        assertEquals(List.of(List.of(TILE)), upgrades);
+        assertEquals(TILE_ALTITUDE, fileNamed(robot, "a.jpg").altitude());
+
+        selectOnly(robot, "a.jpg");
+        findAltitudes(robot);
+
+        assertEquals(1, questions.size());
+        assertTrue(downloads.isEmpty());
+    }
+
+    @Test
     void srtm3FormatAsksNoUpgrade(FxRobot robot) throws TimeoutException, IOException {
         tileInFolder();
         loadImages(robot);

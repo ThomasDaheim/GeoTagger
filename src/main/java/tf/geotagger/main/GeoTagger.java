@@ -447,9 +447,13 @@ public class GeoTagger implements Initializable {
         reset.setId("filterReset");
         reset.setOnAction(event -> setFileFilter(FileFilter.all()));
         filterBox.getChildren().add(reset);
-        setFileFilter(FilterSettings.load());
+        // at start: no files, no selection yet - map and preview aren't set up here
+        fileFilter = FilterSettings.load();
+        filteredFiles.setPredicate(fileFilter);
+        updateFilterCounts();
     }
 
+    // a click on a filter - the selection of the files still listed stays (checked in the final review of plan 7)
     private void setFileFilter(FileFilter filter) {
         fileFilter = filter;
         FilterSettings.store(filter);
@@ -718,10 +722,15 @@ public class GeoTagger implements Initializable {
         final Predicate<String> notTried = tile -> !unavailableTiles.contains(format + "|" + tile);
         final AltitudeQuestions.Tiles toDownload = new AltitudeQuestions.Tiles(missing.stream().filter(notTried).toList(),
                 upgrades.stream().filter(notTried).toList());
-        if (toDownload.isEmpty() || !confirmDownload.test(toDownload)) {
+        if (toDownload.isEmpty()) {
             lookUpAltitudes(scope, List.of());
-        } else {
+        } else if (confirmDownload.test(toDownload)) {
             downloadTiles(toDownload.all(), format, scope);
+        } else {
+            // "No" to an upgrade: the SRTM3 tiles are good enough for this session - not asked again (final review of
+            // plan 7); missing tiles are asked again, without them there is no altitude from SRTM
+            toDownload.upgrades().forEach(tile -> unavailableTiles.add(format + "|" + tile));
+            lookUpAltitudes(scope, List.of());
         }
     }
 

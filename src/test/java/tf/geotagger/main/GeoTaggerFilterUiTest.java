@@ -140,6 +140,23 @@ class GeoTaggerFilterUiTest {
     }
 
     @Test
+    void filterClickKeepsTheSelection(FxRobot robot) throws TimeoutException {
+        // final review of plan 7: a click on a filter cleared the selection, also of files still listed
+        loadImages(robot);
+        final TableView<MediaFile> table = table(robot);
+        final MediaFile a = table.getItems().stream().filter(file -> file.path().getFileName().toString().equals("a.jpg")).findFirst()
+                .orElseThrow();
+        robot.interact(() -> table.getSelectionModel().clearAndSelect(table.getItems().indexOf(a)));
+
+        // "without place", then "images": a stays listed both times
+        press(robot, "#filter-place");
+        press(robot, "#filter-kind");
+        assertEquals(List.of("a.jpg", "c.jpg"), listed(robot));
+
+        assertEquals(List.of(a), List.copyOf(table.getSelectionModel().getSelectedItems()));
+    }
+
+    @Test
     void groupsCombine(FxRobot robot) throws TimeoutException {
         loadImages(robot);
 
