@@ -30,6 +30,7 @@ import java.io.IOException;
 import java.net.URL;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -712,6 +713,7 @@ public class GeoTagger implements Initializable {
         }
         final AltitudeSource source = GeoTaggerPreferences.ALTITUDE_SOURCE.getAsType();
         final SrtmFormat format = GeoTaggerPreferences.SRTM_DOWNLOAD_FORMAT.getAsType();
+        final Set<String> notAtEsa = notAtEsa(format);
         List<String> missing = List.of();
         List<String> upgrades = List.of();
         if (source.usesSrtm()) {
@@ -719,8 +721,9 @@ public class GeoTagger implements Initializable {
                 final SrtmElevationProvider srtm = AltitudeServiceFactory.srtm();
                 final List<LatLon> positions = scope.stream().map(file -> new LatLon(file.latitude(), file.longitude())).toList();
                 missing = srtm.missingTiles(positions);
-                // SRTM3 is too coarse on steep slopes - with SRTM1 set, SRTM3 tiles are offered too (plan 7)
-                upgrades = srtm.upgradableTiles(positions, format);
+                // SRTM3 is too coarse on steep slopes - with SRTM1 set, SRTM3 tiles are offered too (plan 7); not those
+                // ESA has no SRTM1 file of (plan 8)
+                upgrades = srtm.upgradableTiles(positions, format).stream().filter(tile -> !notAtEsa.contains(tile)).toList();
             } catch (GeoServiceException ex) {
                 // e.g. no SRTM folder in the preferences
                 ShowAlerts.getInstance().showAlert(Alert.AlertType.ERROR, GeoTaggerManager.TITLE, "Can't find altitudes", ex.getMessage());
@@ -735,7 +738,7 @@ public class GeoTagger implements Initializable {
         if (toDownload.isEmpty()) {
             lookUpAltitudes(scope, List.of());
         } else if (confirmDownload.test(toDownload)) {
-            downloadTiles(toDownload.all(), format, scope);
+            downloadTiles(toDownload.all(), format, notAtEsa, scope);
         } else {
             // "No" to an upgrade: the SRTM3 tiles are good enough for this session - not asked again (final review of
             // plan 7); missing tiles are asked again, without them there is no altitude from SRTM
@@ -744,19 +747,60 @@ public class GeoTagger implements Initializable {
         }
     }
 
+    // the tiles ESA has no SRTM1 file of - only of interest with SRTM1 set
+    private static Set<String> notAtEsa(SrtmFormat format) {
+        return format == SrtmFormat.SRTM1 ? EsaMissingTiles.load(LocalDate.now()) : Set.of();
+    }
+
+    /**
+     * @param tile name like N46E011
+     * @param format the format set in the preferences
+     * @param notAtEsa the tiles ESA has no SRTM1 file of
+     * @return the format the tile is downloaded in - SRTM3 outside 60° N - 56° S and where ESA has no SRTM1 file
+     */
+    private static SrtmFormat downloadFormat(String tile, SrtmFormat format, Set<String> notAtEsa) {
+        return notAtEsa.contains(tile) ? SrtmFormat.SRTM3 : format.forTile(tile);
+    }
+
     // in the background with progress - afterwards the lookup runs, also if the download failed (with the tiles there);
-    // its problems are shown with the result of the lookup
-    private void downloadTiles(List<String> tiles, SrtmFormat format, List<MediaFile> scope) {
+    // its problems are shown with the result of the lookup. Tiles ESA has no SRTM1 file of come as SRTM3 (plan 8).
+    private void downloadTiles(List<String> tiles, SrtmFormat format, Set<String> notAtEsa, List<MediaFile> scope) {
         final Path srtmFolder = Path.of(GeoTaggerPreferences.SRTM_FOLDER.getAsString().trim());
         final SrtmDownloader downloader = srtmDownloader;
+        final List<String> srtm1 = tiles.stream().filter(tile -> downloadFormat(tile, format, notAtEsa) == SrtmFormat.SRTM1).toList();
+        final List<String> srtm3 = tiles.stream().filter(tile -> downloadFormat(tile, format, notAtEsa) == SrtmFormat.SRTM3).toList();
+        final int srtm1Files = downloader.sources(srtm1, SrtmFormat.SRTM1).size();
+        final int files = srtm1Files + downloader.sources(srtm3, SrtmFormat.SRTM3).size();
         final Task<SrtmDownloader.Result> task = new Task<>() {
             @Override
             protected SrtmDownloader.Result call() throws IOException {
                 updateMessage("Downloading SRTM tiles ...");
-                return downloader.download(tiles, format, srtmFolder, (done, total) -> {
-                    updateProgress(done, total);
-                    updateMessage("Downloading SRTM tiles: " + done + " / " + total);
-                });
+                final List<String> present = new ArrayList<>();
+                final List<String> missing = new ArrayList<>();
+                final List<String> problems = new ArrayList<>();
+                final List<String> notOnServer = new ArrayList<>();
+                if (!srtm1.isEmpty()) {
+                    final SrtmDownloader.Result result = downloader.download(srtm1, SrtmFormat.SRTM1, srtmFolder,
+                            (done, total) -> progress(done, files));
+                    present.addAll(result.present());
+                    missing.addAll(result.missing());
+                    problems.addAll(result.problems());
+                    // only ESA's 404 counts - viewfinderpanoramas has its blocks
+                    notOnServer.addAll(result.notOnServer());
+                }
+                if (!srtm3.isEmpty()) {
+                    final SrtmDownloader.Result result = downloader.download(srtm3, SrtmFormat.SRTM3, srtmFolder,
+                            (done, total) -> progress(srtm1Files + done, files));
+                    present.addAll(result.present());
+                    missing.addAll(result.missing());
+                    problems.addAll(result.problems());
+                }
+                return new SrtmDownloader.Result(present, missing, problems, notOnServer);
+            }
+
+            private void progress(int done, int total) {
+                updateProgress(done, total);
+                updateMessage("Downloading SRTM tiles: " + done + " / " + total);
             }
         };
         // stays busy until the lookup is done - nothing may slip in between
@@ -764,6 +808,10 @@ public class GeoTagger implements Initializable {
             unbindTask();
             final SrtmDownloader.Result result = task.getValue();
             result.missing().forEach(tile -> unavailableTiles.add(format + "|" + tile));
+            if (!result.notOnServer().isEmpty()) {
+                // not asked again for 30 days, a missing one comes as SRTM3 (plan 8)
+                EsaMissingTiles.add(result.notOnServer(), LocalDate.now());
+            }
             lookUpAltitudes(scope, result.problems());
         });
         task.setOnFailed(event -> {
@@ -833,9 +881,11 @@ public class GeoTagger implements Initializable {
     // asks before a download - the user may prefer openrouteservice or no altitude
     private boolean confirmDownload(AltitudeQuestions.Tiles tiles) {
         final SrtmFormat format = GeoTaggerPreferences.SRTM_DOWNLOAD_FORMAT.getAsType();
-        // SRTM1 one zip per tile, SRTM3 blocks with several tiles - outside 60° N - 56° S SRTM3 anyway
-        final List<String> srtm1 = tiles.all().stream().filter(tile -> format.forTile(tile) == SrtmFormat.SRTM1).toList();
-        final List<String> srtm3 = tiles.all().stream().filter(tile -> format.forTile(tile) == SrtmFormat.SRTM3).toList();
+        final Set<String> notAtEsa = notAtEsa(format);
+        // SRTM1 one zip per tile, SRTM3 blocks with several tiles - outside 60° N - 56° S and where ESA has no SRTM1
+        // file SRTM3 anyway
+        final List<String> srtm1 = tiles.all().stream().filter(tile -> downloadFormat(tile, format, notAtEsa) == SrtmFormat.SRTM1).toList();
+        final List<String> srtm3 = tiles.all().stream().filter(tile -> downloadFormat(tile, format, notAtEsa) == SrtmFormat.SRTM3).toList();
         final String question = AltitudeQuestions.download(tiles.missing(), tiles.upgrades(), srtm1.size(),
                 srtmDownloader.sources(srtm3, SrtmFormat.SRTM3).size());
         final Optional<ButtonType> answer = ShowAlerts.getInstance().showAlert(Alert.AlertType.CONFIRMATION, GeoTaggerManager.TITLE,

@@ -32,9 +32,11 @@ import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalDouble;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.zip.ZipEntry;
@@ -57,6 +59,7 @@ import org.testfx.framework.junit5.Start;
 import org.testfx.framework.junit5.Stop;
 import org.testfx.util.WaitForAsyncUtils;
 import tf.exiftool.ExifTool;
+import tf.geo.service.FileNotOnServerException;
 import tf.geo.service.SrtmDownloader;
 import tf.geo.service.SrtmElevationProvider;
 import tf.geo.service.SrtmFormat;
@@ -83,6 +86,7 @@ class GeoTaggerAltitudeUiTest {
     // the made up tile has this altitude everywhere
     private static final double TILE_ALTITUDE = 1000.0;
     private static final double ORS_ALTITUDE = 262.0;
+    private static final String ESA = "https://step.esa.int/auxdata/dem/SRTMGL1/";
 
     private static Path exifTool;
 
@@ -108,6 +112,8 @@ class GeoTaggerAltitudeUiTest {
     private boolean downloadSrtm1 = false;
     // true: the download fails
     private boolean downloadFails = false;
+    // true: ESA answers with 404 - it has no SRTM1 tile there
+    private boolean notAtEsa = false;
 
     @BeforeAll
     static void requireExifTool() {
@@ -136,6 +142,9 @@ class GeoTaggerAltitudeUiTest {
                     downloads.add(source);
                     if (downloadFails) {
                         throw new IOException("Download of " + source + " failed (HTTP 503)");
+                    }
+                    if (notAtEsa && source.toString().startsWith(ESA)) {
+                        throw new FileNotOnServerException(source);
                     }
                     try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(target))) {
                         if (downloadSrtm1) {
@@ -372,6 +381,58 @@ class GeoTaggerAltitudeUiTest {
 
         assertEquals(1, questions.size());
         assertTrue(downloads.isEmpty());
+    }
+
+    @Test
+    void tileNotAtEsaIsRemembered(FxRobot robot) throws TimeoutException, IOException {
+        // plan 8: ESA has no SRTM1 tile there (404) - remembered beyond the session, the user learns why
+        GeoTaggerPreferences.SRTM_DOWNLOAD_FORMAT.put(SrtmFormat.SRTM1);
+        notAtEsa = true;
+        tileInFolder();
+        loadImages(robot);
+        selectOnly(robot);
+
+        press(robot, "#findAltitudeButton");
+        WaitForAsyncUtils.waitFor(15, TimeUnit.SECONDS, () -> robot.lookup(".dialog-pane").tryQuery().isPresent());
+        final DialogPane warning = robot.lookup(".dialog-pane").queryAs(DialogPane.class);
+        final String text = ((TextArea) warning.getExpandableContent()).getText();
+        assertTrue(text.contains("HTTP 404"), text);
+        robot.interact(() -> ((Button) warning.lookupButton(ButtonType.OK)).fire());
+        UiTestSupport.waitUntilIdle(controller);
+
+        assertEquals(Set.of(TILE), EsaMissingTiles.load(LocalDate.now()));
+        assertEquals(TILE_ALTITUDE, fileNamed(robot, "a.jpg").altitude());
+    }
+
+    @Test
+    void rememberedTileIsNotOfferedForUpgrade(FxRobot robot) throws TimeoutException, IOException {
+        // plan 8: a later session doesn't ask again for a tile ESA doesn't have
+        GeoTaggerPreferences.SRTM_DOWNLOAD_FORMAT.put(SrtmFormat.SRTM1);
+        EsaMissingTiles.add(List.of(TILE), LocalDate.now());
+        tileInFolder();
+        loadImages(robot);
+        selectOnly(robot);
+
+        findAltitudes(robot);
+
+        assertTrue(questions.isEmpty());
+        assertTrue(downloads.isEmpty());
+        assertEquals(TILE_ALTITUDE, fileNamed(robot, "a.jpg").altitude());
+    }
+
+    @Test
+    void missingTileNotAtEsaComesAsSrtm3(FxRobot robot) throws TimeoutException {
+        // plan 8: without the tile in the folder SRTM3 is better than nothing
+        GeoTaggerPreferences.SRTM_DOWNLOAD_FORMAT.put(SrtmFormat.SRTM1);
+        EsaMissingTiles.add(List.of(TILE), LocalDate.now());
+        loadImages(robot);
+        selectOnly(robot);
+
+        findAltitudes(robot);
+
+        assertEquals(List.of(List.of(TILE)), questions);
+        assertEquals(List.of(URI.create("https://viewfinderpanoramas.org/dem3/L32.zip")), downloads);
+        assertEquals(TILE_ALTITUDE, fileNamed(robot, "a.jpg").altitude());
     }
 
     @Test

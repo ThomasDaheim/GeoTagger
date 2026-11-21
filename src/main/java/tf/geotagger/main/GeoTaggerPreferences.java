@@ -67,6 +67,9 @@ public enum GeoTaggerPreferences implements ITypedPreference {
     SRTM_FOLDER("srtmFolder", "", String.class),
     // SRTM1 (SRTM3 outside 60° N - 56° S) since plan 7 - SRTM3 is too coarse on steep slopes (user decision 19.11.2026)
     SRTM_DOWNLOAD_FORMAT("srtmDownloadFormat", SrtmFormat.SRTM1.name(), SrtmFormat.class),
+    // tiles ESA has no SRTM1 file of (HTTP 404) with the day of the answer, e.g. "N43E008=2026-11-21;..." - see
+    // EsaMissingTiles (plan 8)
+    SRTM1_NOT_AT_ESA("srtm1NotAtEsa", "", String.class),
     SRTM_INTERPOLATION("srtmInterpolation", SrtmInterpolation.BILINEAR.name(), SrtmInterpolation.class),
     ORS_API_KEY("orsApiKey", "", String.class),
     // track sync dialog: the last used parameters - all but the camera zone, that comes from the files (user decision
