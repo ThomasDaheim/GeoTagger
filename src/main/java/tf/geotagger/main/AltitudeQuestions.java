@@ -26,7 +26,7 @@
 package tf.geotagger.main;
 
 import java.util.List;
-import tf.geo.service.SrtmFormat;
+import java.util.stream.Stream;
 
 /**
  * Texts of "Find altitude" for the user.
@@ -38,20 +38,56 @@ final class AltitudeQuestions {
     private static final int SRTM3_BLOCK_MB = 36;
     private static final int SRTM1_TILE_MB = 15;
 
+    /**
+     * The tiles to ask for before "Find altitude".
+     *
+     * @param missing tiles not in the SRTM folder
+     * @param upgrades tiles there as SRTM3 only, although SRTM1 is wanted (plan 7)
+     */
+    record Tiles(List<String> missing, List<String> upgrades) {
+        /**
+         * @return missing and upgrades, sorted
+         */
+        List<String> all() {
+            return Stream.concat(missing.stream(), upgrades.stream()).sorted().toList();
+        }
+
+        /**
+         * @return true if there is nothing to download
+         */
+        boolean isEmpty() {
+            return missing.isEmpty() && upgrades.isEmpty();
+        }
+    }
+
     private AltitudeQuestions() {
     }
 
     /**
-     * @param tiles the missing tiles, e.g. N46E011
-     * @param downloads number of files to download for them (SRTM3: blocks with several tiles)
-     * @param format format of the download
-     * @return e.g. "2 SRTM tiles missing (N46E011, N47E011) - download now (up to 36 MB)?"
+     * @param missing tiles not in the SRTM folder
+     * @param upgrades tiles there as SRTM3 only, although SRTM1 is wanted
+     * @param srtm1Downloads SRTM1 tiles to download (one zip each)
+     * @param srtm3Downloads SRTM3 blocks to download (several tiles each)
+     * @return e.g. "1 SRTM tile missing (N46E011), 2 only as SRTM3 (N45E009, N45E010) - download now (up to 45 MB)?"
      */
-    static String download(List<String> tiles, int downloads, SrtmFormat format) {
-        final String names = String.join(", ", tiles.subList(0, Math.min(SHOWN_TILES, tiles.size())))
-                + (tiles.size() > SHOWN_TILES ? ", ..." : "");
-        final int megabytes = downloads * (format == SrtmFormat.SRTM1 ? SRTM1_TILE_MB : SRTM3_BLOCK_MB);
-        return tiles.size() + (tiles.size() == 1 ? " SRTM tile" : " SRTM tiles") + " missing (" + names
-                + ") - download now (up to " + megabytes + " MB)?";
+    static String download(List<String> missing, List<String> upgrades, int srtm1Downloads, int srtm3Downloads) {
+        final int megabytes = srtm1Downloads * SRTM1_TILE_MB + srtm3Downloads * SRTM3_BLOCK_MB;
+        final String size = " (up to " + megabytes + " MB)?";
+        if (missing.isEmpty()) {
+            return tiles(upgrades) + " only as SRTM3 (" + names(upgrades) + ") - download SRTM1, better in the mountains" + size;
+        }
+        final String text = tiles(missing) + " missing (" + names(missing) + ")";
+        if (upgrades.isEmpty()) {
+            return text + " - download now" + size;
+        }
+        return text + ", " + upgrades.size() + " only as SRTM3 (" + names(upgrades) + ") - download now" + size;
+    }
+
+    private static String tiles(List<String> tiles) {
+        return tiles.size() + (tiles.size() == 1 ? " SRTM tile" : " SRTM tiles");
+    }
+
+    private static String names(List<String> tiles) {
+        return String.join(", ", tiles.subList(0, Math.min(SHOWN_TILES, tiles.size()))) + (tiles.size() > SHOWN_TILES ? ", ..." : "");
     }
 }

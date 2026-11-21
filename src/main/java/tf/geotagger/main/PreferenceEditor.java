@@ -164,7 +164,7 @@ public class PreferenceEditor extends AbstractStage {
         srtmBrowseButton.setOnAction(event -> browseSrtmFolder());
         grid.add(srtmBrowseButton, 2, 9);
         GridPane.setMargin(srtmBrowseButton, INSET_TOP);
-        choices(srtmDownloadFormat, new SrtmFormat[]{SrtmFormat.SRTM3, SrtmFormat.SRTM1}, SrtmFormat::label);
+        choices(srtmDownloadFormat, new SrtmFormat[]{SrtmFormat.SRTM1, SrtmFormat.SRTM3}, SrtmFormat::label);
         addRow(grid, 10, "Download missing tiles as:", srtmDownloadFormat);
         choices(srtmInterpolation, SrtmInterpolation.values(), SrtmInterpolation::label);
         addRow(grid, 11, "SRTM interpolation:", srtmInterpolation);

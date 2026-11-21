@@ -64,7 +64,8 @@ public enum GeoTaggerPreferences implements ITypedPreference {
     // "Find altitude": the source, the local SRTM files and how they are read, the key of openrouteservice
     ALTITUDE_SOURCE("altitudeSource", AltitudeSource.SRTM_FIRST.name(), AltitudeSource.class),
     SRTM_FOLDER("srtmFolder", "", String.class),
-    SRTM_DOWNLOAD_FORMAT("srtmDownloadFormat", SrtmFormat.SRTM3.name(), SrtmFormat.class),
+    // SRTM1 (SRTM3 outside 60° N - 56° S) since plan 7 - SRTM3 is too coarse on steep slopes (user decision 19.11.2026)
+    SRTM_DOWNLOAD_FORMAT("srtmDownloadFormat", SrtmFormat.SRTM1.name(), SrtmFormat.class),
     SRTM_INTERPOLATION("srtmInterpolation", SrtmInterpolation.BILINEAR.name(), SrtmInterpolation.class),
     ORS_API_KEY("orsApiKey", "", String.class),
     // track sync dialog: the last used parameters - all but the camera zone, that comes from the files (user decision

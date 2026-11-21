@@ -106,6 +106,7 @@ import tf.geo.service.NearbyPlace;
 import tf.geo.service.Place;
 import tf.geo.service.ReverseGeocoder;
 import tf.geo.service.SrtmDownloader;
+import tf.geo.service.SrtmElevationProvider;
 import tf.geo.service.SrtmFormat;
 import tf.geotagger.edit.ChangeFieldsAction;
 import tf.geotagger.edit.FieldText;
@@ -257,7 +258,7 @@ public class GeoTagger implements Initializable {
     // "Find altitude": the sources from the preferences, the question before a download and the download itself - UI
     // tests set fakes
     private Callable<AltitudeEnricher> altitudeService = () -> AltitudeServiceFactory.enricher(Thread::sleep);
-    private Predicate<List<String>> confirmDownload = this::confirmDownload;
+    private Predicate<AltitudeQuestions.Tiles> confirmDownload = this::confirmDownload;
     private SrtmDownloader srtmDownloader = new SrtmDownloader(new JdkFileDownload());
     // "format|tile" of tiles a download of this session didn't bring - not asked for again
     private final Set<String> unavailableTiles = new HashSet<>();
@@ -678,24 +679,31 @@ public class GeoTagger implements Initializable {
             return;
         }
         final AltitudeSource source = GeoTaggerPreferences.ALTITUDE_SOURCE.getAsType();
+        final SrtmFormat format = GeoTaggerPreferences.SRTM_DOWNLOAD_FORMAT.getAsType();
         List<String> missing = List.of();
+        List<String> upgrades = List.of();
         if (source.usesSrtm()) {
             try {
-                missing = AltitudeServiceFactory.srtm().missingTiles(scope.stream()
-                        .map(file -> new LatLon(file.latitude(), file.longitude())).toList());
+                final SrtmElevationProvider srtm = AltitudeServiceFactory.srtm();
+                final List<LatLon> positions = scope.stream().map(file -> new LatLon(file.latitude(), file.longitude())).toList();
+                missing = srtm.missingTiles(positions);
+                // SRTM3 is too coarse on steep slopes - with SRTM1 set, SRTM3 tiles are offered too (plan 7)
+                upgrades = srtm.upgradableTiles(positions, format);
             } catch (GeoServiceException ex) {
                 // e.g. no SRTM folder in the preferences
                 ShowAlerts.getInstance().showAlert(Alert.AlertType.ERROR, GeoTaggerManager.TITLE, "Can't find altitudes", ex.getMessage());
                 return;
             }
         }
-        // tiles a download of this session didn't bring (e.g. sea tiles) - asking again would only repeat it
-        final SrtmFormat format = GeoTaggerPreferences.SRTM_DOWNLOAD_FORMAT.getAsType();
-        final List<String> toDownload = missing.stream().filter(tile -> !unavailableTiles.contains(format + "|" + tile)).toList();
+        // tiles a download of this session didn't bring (e.g. sea tiles, a failed upgrade) - asking again would only
+        // repeat it
+        final Predicate<String> notTried = tile -> !unavailableTiles.contains(format + "|" + tile);
+        final AltitudeQuestions.Tiles toDownload = new AltitudeQuestions.Tiles(missing.stream().filter(notTried).toList(),
+                upgrades.stream().filter(notTried).toList());
         if (toDownload.isEmpty() || !confirmDownload.test(toDownload)) {
             lookUpAltitudes(scope, List.of());
         } else {
-            downloadTiles(toDownload, format, scope);
+            downloadTiles(toDownload.all(), format, scope);
         }
     }
 
@@ -786,11 +794,15 @@ public class GeoTagger implements Initializable {
     }
 
     // asks before a download - the user may prefer openrouteservice or no altitude
-    private boolean confirmDownload(List<String> tiles) {
+    private boolean confirmDownload(AltitudeQuestions.Tiles tiles) {
         final SrtmFormat format = GeoTaggerPreferences.SRTM_DOWNLOAD_FORMAT.getAsType();
-        final String question = AltitudeQuestions.download(tiles, srtmDownloader.sources(tiles, format).size(), format);
+        // SRTM1 one zip per tile, SRTM3 blocks with several tiles - outside 60° N - 56° S SRTM3 anyway
+        final List<String> srtm1 = tiles.all().stream().filter(tile -> format.forTile(tile) == SrtmFormat.SRTM1).toList();
+        final List<String> srtm3 = tiles.all().stream().filter(tile -> format.forTile(tile) == SrtmFormat.SRTM3).toList();
+        final String question = AltitudeQuestions.download(tiles.missing(), tiles.upgrades(), srtm1.size(),
+                srtmDownloader.sources(srtm3, SrtmFormat.SRTM3).size());
         final Optional<ButtonType> answer = ShowAlerts.getInstance().showAlert(Alert.AlertType.CONFIRMATION, GeoTaggerManager.TITLE,
-                "SRTM tiles missing", question, ButtonType.YES, ButtonType.NO);
+                tiles.missing().isEmpty() ? "Better SRTM tiles available" : "SRTM tiles missing", question, ButtonType.YES, ButtonType.NO);
         return answer.isPresent() && answer.get() == ButtonType.YES;
     }
 
@@ -865,10 +877,10 @@ public class GeoTagger implements Initializable {
 
     /**
      * @param service supplies the enricher for "Find altitude" - default from the preferences
-     * @param confirm asked with the missing SRTM tiles - true downloads them
+     * @param confirm asked with the missing SRTM tiles and those there as SRTM3 only - true downloads them
      * @param downloader downloads the SRTM tiles
      */
-    void setAltitudeServices(Callable<AltitudeEnricher> service, Predicate<List<String>> confirm, SrtmDownloader downloader) {
+    void setAltitudeServices(Callable<AltitudeEnricher> service, Predicate<AltitudeQuestions.Tiles> confirm, SrtmDownloader downloader) {
         altitudeService = Objects.requireNonNull(service);
         confirmDownload = Objects.requireNonNull(confirm);
         srtmDownloader = Objects.requireNonNull(downloader);

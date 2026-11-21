@@ -114,6 +114,7 @@ class AltitudeServiceFactoryTest {
     void choicesAreReadAsEnums() {
         assertEquals(AltitudeSource.SRTM_FIRST, GeoTaggerPreferences.ALTITUDE_SOURCE.getAsType());
         assertEquals(SrtmInterpolation.BILINEAR, GeoTaggerPreferences.SRTM_INTERPOLATION.getAsType());
-        assertEquals(SrtmFormat.SRTM3,GeoTaggerPreferences.SRTM_DOWNLOAD_FORMAT.getAsType());
+        // SRTM1 since plan 7 (user decision 19.11.2026)
+        assertEquals(SrtmFormat.SRTM1, GeoTaggerPreferences.SRTM_DOWNLOAD_FORMAT.getAsType());
     }
 }

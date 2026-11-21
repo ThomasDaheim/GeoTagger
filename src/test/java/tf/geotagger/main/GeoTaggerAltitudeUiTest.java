@@ -59,6 +59,7 @@ import org.testfx.util.WaitForAsyncUtils;
 import tf.exiftool.ExifTool;
 import tf.geo.service.SrtmDownloader;
 import tf.geo.service.SrtmElevationProvider;
+import tf.geo.service.SrtmFormat;
 import tf.geo.service.SrtmInterpolation;
 import tf.geotagger.enrich.AltitudeEnricher;
 import tf.geotagger.enrich.AltitudeSource;
@@ -93,11 +94,20 @@ class GeoTaggerAltitudeUiTest {
     private GeoTaggerManager manager;
     private GeoTagger controller;
     private final FakeElevationProvider ors = new FakeElevationProvider("ORS", position -> OptionalDouble.of(ORS_ALTITUDE));
+    // the SRTM1 tile of a download has this altitude everywhere
+    private static final double SRTM1_ALTITUDE = 1200.0;
+
+    // all tiles of each question, and the tiles there only as SRTM3
     private final List<List<String>> questions = new ArrayList<>();
+    private final List<List<String>> upgrades = new ArrayList<>();
     private final List<URI> downloads = new ArrayList<>();
     private boolean answer = true;
     // false: the download contains no tile, like an HTML page instead of a zip
     private boolean downloadHasTile = true;
+    // true: the download brings an SRTM1 tile from ESA, false an SRTM3 block
+    private boolean downloadSrtm1 = false;
+    // true: the download fails
+    private boolean downloadFails = false;
 
     @BeforeAll
     static void requireExifTool() {
@@ -110,20 +120,31 @@ class GeoTaggerAltitudeUiTest {
         UiTestSupport.preparePreferences(exifTool);
         GeoTaggerPreferences.SRTM_FOLDER.put(srtmFolder.toString());
         GeoTaggerPreferences.SRTM_INTERPOLATION.put(SrtmInterpolation.NEAREST);
+        // the tests below plan 7 work with SRTM3 blocks - the default is SRTM1 since then
+        GeoTaggerPreferences.SRTM_DOWNLOAD_FORMAT.put(SrtmFormat.SRTM3);
         manager = UiTestSupport.start(stage);
         controller = manager.controller();
         controller.setAltitudeServices(
                 () -> new AltitudeEnricher(new SrtmElevationProvider(srtmFolder, SrtmInterpolation.NEAREST), ors,
                         AltitudeSource.SRTM_FIRST, duration -> { }, Duration.ZERO),
                 tiles -> {
-                    questions.add(tiles);
+                    questions.add(tiles.all());
+                    upgrades.add(tiles.upgrades());
                     return answer;
                 },
                 new SrtmDownloader((source, target) -> {
                     downloads.add(source);
+                    if (downloadFails) {
+                        throw new IOException("Download of " + source + " failed (HTTP 503)");
+                    }
                     try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(target))) {
-                        zip.putNextEntry(new ZipEntry(downloadHasTile ? "L32/" + TILE + ".hgt" : "L32/readme.txt"));
-                        writeTile(zip);
+                        if (downloadSrtm1) {
+                            zip.putNextEntry(new ZipEntry(TILE + ".SRTMGL1.hgt"));
+                            writeTile(zip, 3601, SRTM1_ALTITUDE);
+                        } else {
+                            zip.putNextEntry(new ZipEntry(downloadHasTile ? "L32/" + TILE + ".hgt" : "L32/readme.txt"));
+                            writeTile(zip, 1201, TILE_ALTITUDE);
+                        }
                         zip.closeEntry();
                     }
                 }));
@@ -134,13 +155,18 @@ class GeoTaggerAltitudeUiTest {
         manager.stop();
     }
 
-    // SRTM3 tile (1201 x 1201 big endian values) with the same altitude everywhere
-    private static void writeTile(OutputStream out) throws IOException {
-        final ByteBuffer buffer = ByteBuffer.allocate(1201 * 1201 * 2);
+    // SRTM tile (size x size big endian values) with the same altitude everywhere
+    private static void writeTile(OutputStream out, int size, double altitude) throws IOException {
+        final ByteBuffer buffer = ByteBuffer.allocate(size * size * 2);
         while (buffer.hasRemaining()) {
-            buffer.putShort((short) TILE_ALTITUDE);
+            buffer.putShort((short) altitude);
         }
         out.write(buffer.array());
+    }
+
+    // SRTM3 tile with TILE_ALTITUDE
+    private static void writeTile(OutputStream out) throws IOException {
+        writeTile(out, 1201, TILE_ALTITUDE);
     }
 
     private void tileInFolder() throws IOException {
@@ -169,6 +195,15 @@ class GeoTaggerAltitudeUiTest {
         return robot.lookup("#mediaTable").queryTableView();
     }
 
+    // presses a button without the mouse - a click got lost now and then while the PC was in use (plan 7); a disabled
+    // button fails the test instead of passing unnoticed
+    private static void press(FxRobot robot, String id) {
+        final Button button = robot.lookup(id).queryButton();
+        assertFalse(button.isDisabled(), id + " is disabled");
+        robot.interact(button::fire);
+        WaitForAsyncUtils.waitForFxEvents();
+    }
+
     private static MediaFile fileNamed(FxRobot robot, String name) {
         return table(robot).getItems().stream()
                 .filter(file -> file.path().getFileName().toString().equals(name))
@@ -186,7 +221,7 @@ class GeoTaggerAltitudeUiTest {
     }
 
     private void findAltitudes(FxRobot robot) throws TimeoutException {
-        robot.clickOn("#findAltitudeButton");
+        press(robot, "#findAltitudeButton");
         UiTestSupport.waitUntilIdle(controller);
     }
 
@@ -211,7 +246,7 @@ class GeoTaggerAltitudeUiTest {
         assertEquals("Altitude found for 1 file", status(robot));
 
         // one undo step for the whole run
-        robot.clickOn("#undoButton");
+        press(robot, "#undoButton");
         assertNull(a.altitude());
         assertTrue(robot.lookup("#undoButton").queryButton().isDisabled());
     }
@@ -261,7 +296,7 @@ class GeoTaggerAltitudeUiTest {
         loadImages(robot);
         selectOnly(robot);
 
-        robot.clickOn("#findAltitudeButton");
+        press(robot, "#findAltitudeButton");
         WaitForAsyncUtils.waitFor(15, TimeUnit.SECONDS, () -> robot.lookup(".dialog-pane").tryQuery().isPresent());
         final DialogPane warning = robot.lookup(".dialog-pane").queryAs(DialogPane.class);
         // ShowAlerts puts the text into a TextArea as expandable content
@@ -277,6 +312,58 @@ class GeoTaggerAltitudeUiTest {
 
         assertEquals(List.of(List.of(TILE)), questions);
         assertEquals(1, downloads.size());
+    }
+
+    @Test
+    void srtm3TileIsUpgradedAfterConfirmation(FxRobot robot) throws TimeoutException, IOException {
+        // plan 7: SRTM3 is too coarse on steep slopes - with SRTM1 set, an SRTM3 tile is offered for an upgrade
+        GeoTaggerPreferences.SRTM_DOWNLOAD_FORMAT.put(SrtmFormat.SRTM1);
+        downloadSrtm1 = true;
+        tileInFolder();
+        loadImages(robot);
+        selectOnly(robot);
+
+        findAltitudes(robot);
+
+        assertEquals(List.of(List.of(TILE)), upgrades);
+        assertEquals(List.of(URI.create("https://step.esa.int/auxdata/dem/SRTMGL1/" + TILE + ".SRTMGL1.hgt.zip")), downloads);
+        assertEquals(SRTM1_ALTITUDE, fileNamed(robot, "a.jpg").altitude());
+    }
+
+    @Test
+    void failedUpgradeKeepsSrtm3AndIsNotAskedAgain(FxRobot robot) throws TimeoutException, IOException {
+        GeoTaggerPreferences.SRTM_DOWNLOAD_FORMAT.put(SrtmFormat.SRTM1);
+        downloadFails = true;
+        tileInFolder();
+        loadImages(robot);
+        selectOnly(robot);
+
+        press(robot, "#findAltitudeButton");
+        WaitForAsyncUtils.waitFor(15, TimeUnit.SECONDS, () -> robot.lookup(".dialog-pane").tryQuery().isPresent());
+        final DialogPane warning = robot.lookup(".dialog-pane").queryAs(DialogPane.class);
+        final String text = ((TextArea) warning.getExpandableContent()).getText();
+        assertTrue(text.contains("HTTP 503"), text);
+        robot.interact(() -> ((Button) warning.lookupButton(ButtonType.OK)).fire());
+        UiTestSupport.waitUntilIdle(controller);
+        // the SRTM3 tile is still there and used
+        assertEquals(TILE_ALTITUDE, fileNamed(robot, "a.jpg").altitude());
+
+        selectOnly(robot, "a.jpg");
+        findAltitudes(robot);
+
+        assertEquals(1, questions.size());
+    }
+
+    @Test
+    void srtm3FormatAsksNoUpgrade(FxRobot robot) throws TimeoutException, IOException {
+        tileInFolder();
+        loadImages(robot);
+        selectOnly(robot);
+
+        findAltitudes(robot);
+
+        assertTrue(questions.isEmpty());
+        assertEquals(TILE_ALTITUDE, fileNamed(robot, "a.jpg").altitude());
     }
 
     @Test

@@ -27,22 +27,36 @@ package tf.geotagger.main;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import tf.geo.service.SrtmFormat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class AltitudeQuestionsTest {
     @Test
-    void downloadQuestionNamesTilesAndSize() {
+    void missingTilesWithSize() {
+        assertEquals("2 SRTM tiles missing (N46E011, N47E011) - download now (up to 30 MB)?",
+                AltitudeQuestions.download(List.of("N46E011", "N47E011"), List.of(), 2, 0));
         assertEquals("2 SRTM tiles missing (N46E011, N47E011) - download now (up to 36 MB)?",
-                AltitudeQuestions.download(List.of("N46E011", "N47E011"), 1, SrtmFormat.SRTM3));
+                AltitudeQuestions.download(List.of("N46E011", "N47E011"), List.of(), 0, 1));
         assertEquals("1 SRTM tile missing (N41E002) - download now (up to 15 MB)?",
-                AltitudeQuestions.download(List.of("N41E002"), 1, SrtmFormat.SRTM1));
+                AltitudeQuestions.download(List.of("N41E002"), List.of(), 1, 0));
+    }
+
+    @Test
+    void srtm3TilesToUpgrade() {
+        // plan 7: SRTM3 is too coarse on steep slopes
+        assertEquals("3 SRTM tiles only as SRTM3 (N45E009, N45E010, N46E009) - download SRTM1, better in the mountains (up to 45 MB)?",
+                AltitudeQuestions.download(List.of(), List.of("N45E009", "N45E010", "N46E009"), 3, 0));
+    }
+
+    @Test
+    void missingAndUpgrade() {
+        assertEquals("1 SRTM tile missing (N46E011), 2 only as SRTM3 (N45E009, N45E010) - download now (up to 45 MB)?",
+                AltitudeQuestions.download(List.of("N46E011"), List.of("N45E009", "N45E010"), 3, 0));
     }
 
     @Test
     void longTileListsAreShortened() {
         assertEquals("7 SRTM tiles missing (N40E001, N40E002, N40E003, N40E004, N40E005, ...) - download now (up to 105 MB)?",
                 AltitudeQuestions.download(List.of("N40E001", "N40E002", "N40E003", "N40E004", "N40E005", "N40E006", "N40E007"),
-                        7, SrtmFormat.SRTM1));
+                        List.of(), 7, 0));
     }
 }
