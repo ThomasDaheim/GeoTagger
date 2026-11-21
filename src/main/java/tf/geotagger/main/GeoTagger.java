@@ -43,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -55,6 +56,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ChangeListener;
@@ -84,8 +86,7 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
-import javafx.scene.control.ToggleButton;
-import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.KeyCode;
@@ -129,7 +130,8 @@ import tf.geotagger.metadata.SaveSummary;
 import tf.geotagger.model.CaptureTime;
 import tf.geotagger.model.Field;
 import tf.geotagger.model.MediaFile;
-import tf.geotagger.model.MediaFilter;
+import tf.geotagger.model.FileFilter;
+import tf.geotagger.model.FilterGroup;
 import tf.geotagger.preview.Preview;
 import tf.geotagger.preview.PreviewProvider;
 import tf.geotagger.sync.SyncSummary;
@@ -230,8 +232,9 @@ public class GeoTagger implements Initializable {
 
     private final ObservableList<MediaFile> files = FXCollections.observableArrayList();
     private final FilteredList<MediaFile> filteredFiles = new FilteredList<>(files);
-    private final ToggleGroup filterGroup = new ToggleGroup();
-    private final Map<MediaFilter, ToggleButton> filterButtons = new EnumMap<>(MediaFilter.class);
+    // combinable filters like GeoSetter's filter menu (plan 7) - one button per group
+    private final Map<FilterGroup, Button> filterButtons = new EnumMap<>(FilterGroup.class);
+    private FileFilter fileFilter = FileFilter.all();
     // one worker thread for loading and saving - ExifTool handles one command at a time anyway
     private final ExecutorService worker = Executors.newSingleThreadExecutor(runnable -> {
         final Thread thread = new Thread(runnable, "GeoTagger-worker");
@@ -428,32 +431,43 @@ public class GeoTagger implements Initializable {
                 + " selected");
     }
 
+    // one button per group, a click switches to its next value; "Reset" shows all files - restored at the next start
     private void initFilters() {
-        for (MediaFilter filter : MediaFilter.values()) {
-            final ToggleButton button = new ToggleButton(filter.label());
-            // UI tests find the buttons by ID, e.g. #filter-WITHOUT_COORDINATES
-            button.setId("filter-" + filter.name());
-            button.setToggleGroup(filterGroup);
-            button.setUserData(filter);
-            filterButtons.put(filter, button);
+        for (FilterGroup group : FilterGroup.values()) {
+            final Button button = new Button();
+            // UI tests find the buttons by ID, e.g. #filter-coordinates
+            button.setId("filter-" + group.key());
+            button.setTooltip(new Tooltip("Click to switch: " + group.choices().stream()
+                    .map(value -> value.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(" / "))));
+            button.setOnAction(event -> setFileFilter(group.next(fileFilter)));
+            filterButtons.put(group, button);
             filterBox.getChildren().add(button);
         }
-        filterGroup.selectedToggleProperty().addListener((observable, oldToggle, newToggle) -> {
-            if (newToggle == null) {
-                // one filter is always active
-                oldToggle.setSelected(true);
-                return;
-            }
-            filteredFiles.setPredicate((MediaFilter) newToggle.getUserData());
-            // the listed files decide what "Find place" can do
-            updateButtons();
-        });
-        filterButtons.get(MediaFilter.ALL).setSelected(true);
+        final Button reset = new Button("Reset");
+        reset.setId("filterReset");
+        reset.setOnAction(event -> setFileFilter(FileFilter.all()));
+        filterBox.getChildren().add(reset);
+        setFileFilter(FilterSettings.load());
+    }
+
+    private void setFileFilter(FileFilter filter) {
+        fileFilter = filter;
+        FilterSettings.store(filter);
+        filteredFiles.setPredicate(filter);
         updateFilterCounts();
+        // the listed files decide what "Find place" can do
+        updateButtons();
     }
 
     private void updateFilterCounts() {
-        MediaFilter.counts(files).forEach((filter, count) -> filterButtons.get(filter).setText(filter.label() + " (" + count + ")"));
+        final Map<String, Integer> counts = FileFilter.counts(files);
+        filterButtons.forEach((group, button) -> {
+            button.setText(group.text(fileFilter, counts));
+            button.getStyleClass().remove("filter-active");
+            if (group.isActive(fileFilter)) {
+                button.getStyleClass().add("filter-active");
+            }
+        });
     }
 
     private void initPreview() {

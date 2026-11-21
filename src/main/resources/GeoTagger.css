@@ -15,6 +15,12 @@
     -fx-fill: #e07000;
 }
 
+/* filter bar: a group that filters (not "any") - plan 7 */
+.button.filter-active {
+    -fx-background-color: #0078d7;
+    -fx-text-fill: white;
+}
+
 /* sync dialog: inputs that can't be used */
 .invalid,
 .combo-box.invalid {

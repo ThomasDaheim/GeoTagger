@@ -30,6 +30,7 @@ import tf.geo.service.SrtmFormat;
 import tf.geo.service.SrtmInterpolation;
 import tf.geotagger.enrich.AltitudeSource;
 import tf.geotagger.enrich.PlaceService;
+import tf.geotagger.model.FileFilter;
 import tf.geotagger.sync.TrackSource;
 import tf.helper.general.IPreferencesStore;
 import tf.helper.general.ITypedPreference;
@@ -80,6 +81,12 @@ public enum GeoTaggerPreferences implements ITypedPreference {
     SYNC_TAKE_ALTITUDE("syncTakeAltitude", Boolean.toString(true), Boolean.class),
     SYNC_WRITE_TIME_ZONE("syncWriteTimeZone", Boolean.toString(false), Boolean.class),
     SYNC_OVERWRITE("syncOverwrite", Boolean.toString(false), Boolean.class),
+    // filter of the file list, restored at the next start (plan 7)
+    FILTER_COORDINATES("filterCoordinates", FileFilter.Presence.ANY.name(), FileFilter.Presence.class),
+    FILTER_PLACE("filterPlace", FileFilter.Presence.ANY.name(), FileFilter.Presence.class),
+    FILTER_ALTITUDE("filterAltitude", FileFilter.Presence.ANY.name(), FileFilter.Presence.class),
+    FILTER_STATUS("filterStatus", FileFilter.Change.ANY.name(), FileFilter.Change.class),
+    FILTER_KIND("filterKind", FileFilter.Kind.ANY.name(), FileFilter.Kind.class),
     RECENT_FOLDER("recentFolder", System.getProperty("user.home"), String.class),
     INCLUDE_SUBFOLDERS("includeSubfolders", Boolean.toString(false), Boolean.class);
 

@@ -38,7 +38,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
-import javafx.scene.control.ToggleButton;
 import javafx.scene.image.ImageView;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
@@ -204,7 +203,7 @@ class GeoTaggerUiTest {
     @Test
     void startShowsAnEmptyList(FxRobot robot) {
         assertEquals("GeoTagger", stage.getTitle());
-        assertEquals("All (0)", robot.lookup("#filter-ALL").queryAs(ToggleButton.class).getText());
+        assertEquals("Coordinates", robot.lookup("#filter-coordinates").queryButton().getText());
         assertFalse(robot.lookup("#openFolderButton").query().isDisabled());
         assertTrue(robot.lookup("#mediaTable").queryTableView().getItems().isEmpty());
     }
@@ -241,10 +240,12 @@ class GeoTaggerUiTest {
 
         final TableView<MediaFile> table = robot.lookup("#mediaTable").queryTableView();
         assertEquals(3, table.getItems().size());
-        assertEquals("All (3)", robot.lookup("#filter-ALL").queryAs(ToggleButton.class).getText());
-        assertEquals("Without coordinates (2)", robot.lookup("#filter-WITHOUT_COORDINATES").queryAs(ToggleButton.class).getText());
-        assertEquals("Without place (2)", robot.lookup("#filter-WITHOUT_PLACE").queryAs(ToggleButton.class).getText());
         assertEquals("3 files (1 with coordinates) - 1 selected", robot.lookup("#statusLabel").queryAs(Label.class).getText());
+        // filters since plan 7: the count shows with a value set
+        assertEquals("Coordinates", robot.lookup("#filter-coordinates").queryButton().getText());
+        robot.interact(robot.lookup("#filter-coordinates").queryButton()::fire);
+        assertEquals("Without coordinates (2)", robot.lookup("#filter-coordinates").queryButton().getText());
+        robot.interact(robot.lookup("#filterReset").queryButton()::fire);
         // columns aren't nodes - found via the table, the cell data is the shown text
         assertEquals("N46°30'0.00\"; E11°30'0.00\"", cellData(table, "coordinatesColumn", "a.jpg"));
         assertEquals("", cellData(table, "coordinatesColumn", "b.jpg"));
@@ -299,10 +300,10 @@ class GeoTaggerUiTest {
     void filterShowsOnlyMatchingFiles(FxRobot robot) throws TimeoutException {
         loadThreeImages(robot);
 
-        robot.clickOn("#filter-WITHOUT_COORDINATES");
+        robot.clickOn("#filter-coordinates");
         assertEquals(2, robot.lookup("#mediaTable").queryTableView().getItems().size());
 
-        robot.clickOn("#filter-ALL");
+        robot.clickOn("#filterReset");
         assertEquals(3, robot.lookup("#mediaTable").queryTableView().getItems().size());
     }
 }
