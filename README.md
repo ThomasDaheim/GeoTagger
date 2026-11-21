@@ -17,7 +17,7 @@ Work in progress. Available so far:
 
 * open a folder (optionally with subfolders), recently used folders - the list fills while the metadata is read
 * file list with the values as columns - coordinates like GeoSetter (`N46°40'48.05"; E11°5'28.61"`), changed values in orange, columns can be hidden
-* combinable filters like GeoSetter's filter menu: coordinates, place, altitude (with / without), status (changed / unchanged), file type (images / RAW / videos) - a click switches a group to its next value, "Reset" shows all, the filter is restored at the next start
+* combinable filters like GeoSetter's filter menu: coordinates, place, altitude (with / without), status (changed / unchanged), file type (images / RAW / videos) - a click switches a group to its next value, the number of listed files is shown once ("4 of 1150 files"), "Reset" shows all, the filter is restored at the next start (except the status)
 * preview with navigation and "100 %" mode - RAW files and videos show their embedded preview
 * edit dialog (Ctrl+E, double click, "Edit..."): coordinates, altitude, place fields and time zone - also for several files at once, one undo step per dialog
   * coordinates as decimal degrees (`46.5`, `46,5`) or degrees with hemisphere (`48° 08′ 14″ N`, `11° 34′ 32″ O`)

@@ -107,6 +107,10 @@ class GeoTaggerFilterUiTest {
         return table(robot).getItems().stream().map(file -> file.path().getFileName().toString()).sorted().toList();
     }
 
+    private static String result(FxRobot robot) {
+        return robot.lookup("#filterResult").queryAs(javafx.scene.control.Label.class).getText();
+    }
+
     private static Button button(FxRobot robot, String id) {
         return robot.lookup(id).queryButton();
     }
@@ -124,18 +128,23 @@ class GeoTaggerFilterUiTest {
         assertEquals("Coordinates", button(robot, "#filter-coordinates").getText());
         assertEquals(3, listed(robot).size());
 
+        assertEquals("3 files", result(robot));
+
         press(robot, "#filter-coordinates");
-        assertEquals("Without coordinates (1)", button(robot, "#filter-coordinates").getText());
+        assertEquals("Without coordinates", button(robot, "#filter-coordinates").getText());
+        assertEquals("1 of 3 files", result(robot));
         assertEquals(List.of("c.jpg"), listed(robot));
         assertTrue(button(robot, "#filter-coordinates").getStyleClass().contains("filter-active"));
 
         press(robot, "#filter-coordinates");
-        assertEquals("With coordinates (2)", button(robot, "#filter-coordinates").getText());
+        assertEquals("With coordinates", button(robot, "#filter-coordinates").getText());
+        assertEquals("2 of 3 files", result(robot));
         assertEquals(List.of("a.jpg", "b.jpg"), listed(robot));
 
         press(robot, "#filter-coordinates");
         assertEquals("Coordinates", button(robot, "#filter-coordinates").getText());
         assertEquals(3, listed(robot).size());
+        assertEquals("3 files", result(robot));
         assertFalse(button(robot, "#filter-coordinates").getStyleClass().contains("filter-active"));
     }
 
@@ -164,8 +173,9 @@ class GeoTaggerFilterUiTest {
         press(robot, "#filter-coordinates");
         press(robot, "#filter-place");
 
-        // exactly the files "Find place" would look up
+        // exactly the files "Find place" would look up - one number for the result, not one per button
         assertEquals(List.of("a.jpg"), listed(robot));
+        assertEquals("1 of 3 files", result(robot));
     }
 
     @Test
@@ -181,7 +191,8 @@ class GeoTaggerFilterUiTest {
         assertTrue(button(robot, "#findPlaceButton").isDisabled());
         assertTrue(button(robot, "#findAltitudeButton").isDisabled());
         assertTrue(button(robot, "#editButton").isDisabled());
-        assertEquals("With place (1)", button(robot, "#filter-place").getText());
+        assertEquals("With place", button(robot, "#filter-place").getText());
+        assertEquals("0 of 3 files", result(robot));
 
         press(robot, "#filterReset");
         assertEquals(3, listed(robot).size());

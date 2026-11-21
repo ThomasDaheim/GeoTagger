@@ -25,10 +25,7 @@
  */
 package tf.geotagger.model;
 
-import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -101,21 +98,24 @@ public record FileFilter(Presence coordinates, Presence place, Presence altitude
     }
 
     /**
-     * @param files files to count
-     * @return per group and value other than ANY the number of files with it, each group on its own - keys like
-     * "coordinates.WITH", see FilterGroup.key()
+     * @return true if every group is ANY - nothing is filtered
      */
-    public static Map<String, Integer> counts(Collection<MediaFile> files) {
-        final Map<String, Integer> counts = new LinkedHashMap<>();
-        for (FilterGroup group : FilterGroup.values()) {
-            for (Enum<?> value : group.choices()) {
-                if (!"ANY".equals(value.name())) {
-                    final FileFilter only = group.with(all(), value);
-                    counts.put(group.key() + "." + value.name(), (int) files.stream().filter(only).count());
-                }
-            }
-        }
-        return counts;
+    public boolean isAll() {
+        return equals(all());
+    }
+
+    /**
+     * One number for the result of all groups together - a count per group didn't match the list as soon as two groups
+     * were set (user feedback 21.11.2026).
+     *
+     * @param listed files in the list
+     * @param total files of the folder
+     * @param filtering true if a group filters
+     * @return e.g. "4 of 1150 files", or "1150 files" without a filter
+     */
+    public static String resultText(int listed, int total, boolean filtering) {
+        final String files = total == 1 ? " file" : " files";
+        return filtering ? listed + " of " + total + files : total + files;
     }
 
     private static boolean matches(Presence presence, boolean has) {

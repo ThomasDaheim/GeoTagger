@@ -81,17 +81,16 @@ class FileFilterTest {
     }
 
     @Test
-    void countsPerGroupAndValue() {
-        final Map<String, Integer> counts = FileFilter.counts(List.of(COMPLETE, NO_PLACE, EMPTY));
-
-        assertEquals(2, counts.get("coordinates.WITH"));
-        assertEquals(1, counts.get("coordinates.WITHOUT"));
-        assertEquals(2, counts.get("place.WITHOUT"));
-        assertEquals(1, counts.get("altitude.WITH"));
-        assertEquals(0, counts.get("status.CHANGED"));
-        assertEquals(3, counts.get("status.UNCHANGED"));
-        assertEquals(1, counts.get("kind.RAW"));
-        assertEquals(1, counts.get("kind.VIDEOS"));
+    void resultTextShowsOneNumber() {
+        // user feedback 21.11.2026: one count per button didn't match the list with two or three groups set - one
+        // number for the result instead
+        assertEquals("1150 files", FileFilter.resultText(1150, 1150, false));
+        assertEquals("4 of 1150 files", FileFilter.resultText(4, 1150, true));
+        assertEquals("0 of 3 files", FileFilter.resultText(0, 3, true));
+        assertEquals("1 file", FileFilter.resultText(1, 1, false));
+        assertEquals("1 of 1 file", FileFilter.resultText(1, 1, true));
+        assertTrue(FileFilter.all().isAll());
+        assertFalse(FilterGroup.KIND.next(FileFilter.all()).isAll());
     }
 
     @Test
@@ -109,11 +108,9 @@ class FileFilterTest {
 
     @Test
     void textsForTheButtons() {
-        assertEquals("Coordinates", FilterGroup.COORDINATES.text(FileFilter.all(), Map.of()));
-        final FileFilter without = FilterGroup.COORDINATES.next(FileFilter.all());
-        assertEquals("Without coordinates (773)", FilterGroup.COORDINATES.text(without, Map.of("coordinates.WITHOUT", 773)));
-        assertEquals("File type", FilterGroup.KIND.text(FileFilter.all(), Map.of()));
-        assertEquals("RAW (625)", FilterGroup.KIND.text(FilterGroup.KIND.next(FilterGroup.KIND.next(FileFilter.all())),
-                Map.of("kind.RAW", 625)));
+        assertEquals("Coordinates", FilterGroup.COORDINATES.text(FileFilter.all()));
+        assertEquals("Without coordinates", FilterGroup.COORDINATES.text(FilterGroup.COORDINATES.next(FileFilter.all())));
+        assertEquals("File type", FilterGroup.KIND.text(FileFilter.all()));
+        assertEquals("RAW", FilterGroup.KIND.text(FilterGroup.KIND.next(FilterGroup.KIND.next(FileFilter.all()))));
     }
 }

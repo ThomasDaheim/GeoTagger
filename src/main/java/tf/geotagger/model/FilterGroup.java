@@ -54,7 +54,7 @@ public enum FilterGroup {
     }
 
     /**
-     * @return short name, e.g. for the button ID "filter-coordinates" and the keys of FileFilter.counts()
+     * @return short name, e.g. for the button ID "filter-coordinates"
      */
     public String key() {
         return key;
@@ -107,16 +107,12 @@ public enum FilterGroup {
 
     /**
      * @param filter the current filter
-     * @param counts see FileFilter.counts()
-     * @return the text of the button: the name of the group for ANY, otherwise the value with its count, e.g.
-     * "Without coordinates (773)"
+     * @return the text of the button: the name of the group for ANY, otherwise the value, e.g. "Without coordinates" -
+     * the number of listed files is shown once for all groups, see FileFilter.resultText()
      */
-    public String text(FileFilter filter, Map<String, Integer> counts) {
+    public String text(FileFilter filter) {
         final Enum<?> value = value(filter);
-        if ("ANY".equals(value.name())) {
-            return label;
-        }
-        return texts.get(value.name()) + " (" + counts.getOrDefault(key + "." + value.name(), 0) + ")";
+        return "ANY".equals(value.name()) ? label : texts.get(value.name());
     }
 
     /**

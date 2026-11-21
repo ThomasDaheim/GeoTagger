@@ -68,6 +68,8 @@ import javafx.collections.transformation.SortedList;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
@@ -235,6 +237,8 @@ public class GeoTagger implements Initializable {
     // combinable filters like GeoSetter's filter menu (plan 7) - one button per group
     private final Map<FilterGroup, Button> filterButtons = new EnumMap<>(FilterGroup.class);
     private FileFilter fileFilter = FileFilter.all();
+    // "4 of 1150 files" - the result of all filter groups together
+    private final Label filterResult = new Label();
     // one worker thread for loading and saving - ExifTool handles one command at a time anyway
     private final ExecutorService worker = Executors.newSingleThreadExecutor(runnable -> {
         final Thread thread = new Thread(runnable, "GeoTagger-worker");
@@ -447,6 +451,12 @@ public class GeoTagger implements Initializable {
         reset.setId("filterReset");
         reset.setOnAction(event -> setFileFilter(FileFilter.all()));
         filterBox.getChildren().add(reset);
+        // one number for the result of all groups - a count per button didn't match the list (user feedback 21.11.2026)
+        filterResult.setId("filterResult");
+        filterResult.setPadding(new Insets(0, 0, 0, 8));
+        filterResult.setMaxHeight(Double.MAX_VALUE);
+        filterResult.setAlignment(Pos.CENTER_LEFT);
+        filterBox.getChildren().add(filterResult);
         // at start: no files, no selection yet - map and preview aren't set up here
         fileFilter = FilterSettings.load();
         filteredFiles.setPredicate(fileFilter);
@@ -464,9 +474,9 @@ public class GeoTagger implements Initializable {
     }
 
     private void updateFilterCounts() {
-        final Map<String, Integer> counts = FileFilter.counts(files);
+        filterResult.setText(FileFilter.resultText(filteredFiles.size(), files.size(), !fileFilter.isAll()));
         filterButtons.forEach((group, button) -> {
-            button.setText(group.text(fileFilter, counts));
+            button.setText(group.text(fileFilter));
             button.getStyleClass().remove("filter-active");
             if (group.isActive(fileFilter)) {
                 button.getStyleClass().add("filter-active");

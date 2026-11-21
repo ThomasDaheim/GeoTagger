@@ -75,9 +75,9 @@ class GeoTaggerFilterRestoreUiTest {
 
     @Test
     void storedFilterIsRestoredAtStart(FxRobot robot) {
-        assertEquals("With coordinates (0)", robot.lookup("#filter-coordinates").queryButton().getText());
-        assertEquals("Without place (0)", robot.lookup("#filter-place").queryButton().getText());
-        assertEquals("RAW (0)", robot.lookup("#filter-kind").queryButton().getText());
+        assertEquals("With coordinates", robot.lookup("#filter-coordinates").queryButton().getText());
+        assertEquals("Without place", robot.lookup("#filter-place").queryButton().getText());
+        assertEquals("RAW", robot.lookup("#filter-kind").queryButton().getText());
         assertEquals("Altitude", robot.lookup("#filter-altitude").queryButton().getText());
         assertTrue(robot.lookup("#filter-kind").queryButton().getStyleClass().contains("filter-active"));
     }

@@ -244,7 +244,8 @@ class GeoTaggerUiTest {
         // filters since plan 7: the count shows with a value set
         assertEquals("Coordinates", robot.lookup("#filter-coordinates").queryButton().getText());
         robot.interact(robot.lookup("#filter-coordinates").queryButton()::fire);
-        assertEquals("Without coordinates (2)", robot.lookup("#filter-coordinates").queryButton().getText());
+        assertEquals("Without coordinates", robot.lookup("#filter-coordinates").queryButton().getText());
+        assertEquals("2 of 3 files", robot.lookup("#filterResult").queryAs(Label.class).getText());
         robot.interact(robot.lookup("#filterReset").queryButton()::fire);
         // columns aren't nodes - found via the table, the cell data is the shown text
         assertEquals("N46°30'0.00\"; E11°30'0.00\"", cellData(table, "coordinatesColumn", "a.jpg"));
