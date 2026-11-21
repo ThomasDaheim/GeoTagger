@@ -393,7 +393,10 @@ final class SyncDialog {
         currentZone = zone(zone.getEditor().getText());
         mark(zone, currentZone != null);
         currentOffset = offset();
-        currentMaxGap = number(maxGap, 1, MAX_GAP_MINUTES) == null ? null : Duration.ofMinutes(number(maxGap, 1, MAX_GAP_MINUTES));
+        // empty isn't 1 min - unlike the offset fields, where empty means 0 (plan 7)
+        final boolean maxGapEmpty = maxGap.getText() == null || maxGap.getText().isBlank();
+        final Long maxGapMinutes = maxGapEmpty ? null : number(maxGap, 1, MAX_GAP_MINUTES);
+        currentMaxGap = maxGapMinutes == null ? null : Duration.ofMinutes(maxGapMinutes);
         mark(maxGap, currentMaxGap != null);
         updateClock();
 

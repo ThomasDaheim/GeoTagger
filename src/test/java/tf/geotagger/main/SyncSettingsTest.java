@@ -26,11 +26,9 @@
 package tf.geotagger.main;
 
 import java.time.Duration;
-import java.time.ZoneId;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import tf.geotagger.sync.SyncParameters;
 import tf.geotagger.sync.TrackSource;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -64,13 +62,5 @@ class SyncSettingsTest {
     void invalidMaxGapGivesTheDefault() {
         GeoTaggerPreferences.SYNC_MAX_GAP_MINUTES.put(0L);
         assertEquals(Duration.ofMinutes(30), SyncSettings.load().maxGap());
-    }
-
-    @Test
-    void parametersUseTheGivenZone() {
-        final ZoneId berlin = ZoneId.of("Europe/Berlin");
-        assertEquals(new SyncParameters(berlin, Duration.ofSeconds(-5), Duration.ofMinutes(5), false, true, false, true),
-                new SyncSettings(TrackSource.GPX_FILE, "", "", Duration.ofSeconds(-5), Duration.ofMinutes(5),
-                        false, true, false, true, false).parameters(berlin));
     }
 }

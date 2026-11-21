@@ -884,13 +884,13 @@ public class GeoTagger implements Initializable {
         final List<GpxTrack> loaded = trackListPane.loadedTracks();
         final List<TrackPoint> points = loaded.stream().flatMap(track -> track.points().stream()).toList();
         SyncDialog.show(stage, new SyncDialog.SyncInput(folder, listed, selected, points, loaded.size(), makerZones, gpxCache))
-                .ifPresent(outcome -> {
+                .ifPresentOrElse(outcome -> {
                     final Map<MediaFile, Map<Field, Object>> changes = TrackSync.changes(outcome.results(), outcome.parameters());
                     if (!changes.isEmpty()) {
                         perform(new ChangeFieldsAction("Track sync", changes));
                     }
                     statusLabel.setText(SyncSummary.applied(changes.size()));
-                });
+                }, this::updateStatus); // "Cancel": "Reading the camera time zone ..." mustn't stay (plan 7)
     }
 
     /**

@@ -26,7 +26,6 @@
 package tf.geotagger.main;
 
 import java.time.Duration;
-import java.time.ZoneId;
 import tf.geotagger.sync.SyncParameters;
 import tf.geotagger.sync.TrackSource;
 
@@ -81,13 +80,5 @@ record SyncSettings(TrackSource source, String gpxFile, String gpxFolder, Durati
         GeoTaggerPreferences.SYNC_TAKE_ALTITUDE.put(takeAltitude);
         GeoTaggerPreferences.SYNC_WRITE_TIME_ZONE.put(writeTimeZone);
         GeoTaggerPreferences.SYNC_OVERWRITE.put(overwrite);
-    }
-
-    /**
-     * @param zone the camera zone chosen in the dialog
-     * @return the parameters of the sync
-     */
-    SyncParameters parameters(ZoneId zone) {
-        return new SyncParameters(zone, offset, maxGap, interpolate, onlyPast, takeAltitude, writeTimeZone);
     }
 }

@@ -478,6 +478,35 @@ class GeoTaggerSyncUiTest {
     }
 
     @Test
+    void cancelRestoresTheStatus(FxRobot robot) throws IOException, TimeoutException {
+        // plan 7 (final review of plan 6): "Reading the camera time zone ..." stayed after Cancel
+        loadFolder(robot);
+        loadTour(robot);
+        selectOnly(robot);
+        openSync(robot);
+
+        click(robot, "#syncCancel");
+
+        final String status = robot.lookup("#statusLabel").queryAs(Label.class).getText();
+        assertTrue(status.startsWith("3 files"), status);
+    }
+
+    @Test
+    void emptyMaxGapBlocksApply(FxRobot robot) throws IOException, TimeoutException {
+        // plan 7 (final review of plan 6): an empty field meant 1 min silently
+        loadFolder(robot);
+        loadTour(robot);
+        selectOnly(robot);
+        openSync(robot);
+
+        setText(robot, "#syncMaxGap", "");
+
+        assertTrue(robot.lookup("#syncMaxGap").query().getStyleClass().contains("invalid"));
+        assertTrue(applyDisabled(robot));
+        click(robot, "#syncCancel");
+    }
+
+    @Test
     void trackSyncIsDisabledWithoutFolder(FxRobot robot) {
         assertTrue(robot.lookup("#trackSyncButton").queryButton().isDisabled());
     }
