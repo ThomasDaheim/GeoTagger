@@ -16,7 +16,8 @@ All metadata is read and written with [ExifTool](https://exiftool.org) - one lon
 Work in progress. Available so far:
 
 * open a folder (optionally with subfolders), recently used folders - the list fills while the metadata is read
-* file list with filters (without coordinates / place / altitude, changed) and the values as columns - coordinates like GeoSetter (`N46°40'48.05"; E11°5'28.61"`), changed values in orange, columns can be hidden
+* file list with the values as columns - coordinates like GeoSetter (`N46°40'48.05"; E11°5'28.61"`), changed values in orange, columns can be hidden
+* combinable filters like GeoSetter's filter menu: coordinates, place, altitude (with / without), status (changed / unchanged), file type (images / RAW / videos) - a click switches a group to its next value, "Reset" shows all, the filter is restored at the next start
 * preview with navigation and "100 %" mode - RAW files and videos show their embedded preview
 * edit dialog (Ctrl+E, double click, "Edit..."): coordinates, altitude, place fields and time zone - also for several files at once, one undo step per dialog
   * coordinates as decimal degrees (`46.5`, `46,5`) or degrees with hemisphere (`48° 08′ 14″ N`, `11° 34′ 32″ O`)
@@ -30,12 +31,13 @@ Work in progress. Available so far:
   * the points of the selected tracks with time, coordinates, distance and elevation - selecting one centres the map
 * "Find place": country code, country, state, city and sublocation from the coordinates with [GeoNames](https://www.geonames.org) (free user account) or [Mapbox](https://www.mapbox.com) (access token) - set in the preferences, together with the language of the names
   * for the selected files (their place is overwritten), or without selection for all listed files without place
-  * several districts or places nearby (GeoNames): a window to choose like GeoSetter's, with distances and editable fields - "Use for all" for the rest of the run
+  * several districts or places nearby (GeoNames): a window to choose like GeoSetter's, with distances and editable fields - "Use for all" for the rest of the run, "Nearest for all" for no more questions in this run
   * one request per ~100 m cell, cached for the session; one undo step per run
   * "Check" in the preferences tries the service with the values typed in
 * "Find altitude": altitude from the coordinates - from local SRTM files (.hgt), the gaps from [openrouteservice](https://openrouteservice.org) (API key), or only one of the two - set in the preferences
   * for the selected files (their altitude is overwritten), or without selection for all listed files without altitude
-  * missing SRTM tiles are downloaded after a question - SRTM3 from viewfinderpanoramas.org (default) or SRTM1 from ESA
+  * missing SRTM tiles are downloaded after a question - SRTM1 from ESA (default, 30 m; outside 60° N - 56° S SRTM3) or SRTM3 from viewfinderpanoramas.org
+  * with SRTM1 set, SRTM3 tiles already in the folder are offered for an upgrade - SRTM3 (90 m) is too coarse on steep slopes
   * bilinear interpolation (default) or the nearest grid point; one undo step per run
 * "Track sync...": positions from GPX tracks by the capture time - like GeoSetter's synchronisation
   * tracks: the loaded ones, a GPX file or all GPX files of a folder with its subfolders (read in the background, kept for the session)

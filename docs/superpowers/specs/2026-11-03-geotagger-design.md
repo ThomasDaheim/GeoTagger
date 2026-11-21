@@ -33,7 +33,7 @@ Videos durchlaufen denselben Ablauf.
 - Ordner öffnen, optional mit Unterordnern. Die Formate sind JPEG, RAW, HEIC, TIFF, PNG und Videos (MOV, MP4).
 - Dateiliste ohne Thumbnails mit den Werten als Spalten (siehe „Hauptfenster“); geänderte Werte sind markiert.
 - Große Vorschau des ausgewählten Bildes mit Blättern, Einpassen und 100 %.
-- Statusfilter: Alle, Ohne Koordinaten, Ohne Ort, Ohne Höhe, Geändert.
+- Kombinierbare Filter (Plan 7, wie das Filtermenü von GeoSetter): Koordinaten, Ort, Höhe (je mit / ohne), Status (geändert / ungeändert) und Dateityp (Bilder / RAW / Videos), mit UND verknüpft.
 - Track-Sync über einen Dialog, Details siehe unten.
 - Leaflet-Karte:
   - Marker aller Dateien mit Koordinaten, gebündelt (Clustering).
@@ -50,7 +50,7 @@ Videos durchlaufen denselben Ablauf.
   - Weitere GPX-Dateien lassen sich hinzufügen. Sie bleiben in der Liste, wenn ein anderer Ordner geöffnet wird; nur die GPX-Dateien des alten Ordners werden ersetzt.
 - Das Häkchen „Unterordner“ lädt den geöffneten Ordner sofort neu (nach Rückfrage bei ungespeicherten Änderungen).
 - Änderungen werden gesammelt und erst beim Speichern geschrieben. Undo und Redo kommen aus JavaHelper.
-- Einstellungen: ExifTool-Pfad; für „Ort ermitteln“ Dienst (GeoNames oder Mapbox), GeoNames-Benutzer, Mapbox-Token und Sprache der Ortsnamen (z. B. `de`, leer = Vorgabe des Dienstes), Umkreis für die Ortsauswahl und ein Knopf „Check“, der den gewählten Dienst mit den eingetragenen Werten abfragt; für „Höhe ermitteln“ die Quelle (SRTM, Lücken per openrouteservice – Standard / nur SRTM / nur openrouteservice), der SRTM-Ordner, das Download-Format (SRTM3 – Standard / SRTM1), die Interpolation (bilinear – Standard / nächster Gitterpunkt) und der openrouteservice-Schlüssel mit „Check“ (Höhe von München); später die zuletzt verwendeten Sync-Parameter.
+- Einstellungen: ExifTool-Pfad; für „Ort ermitteln“ Dienst (GeoNames oder Mapbox), GeoNames-Benutzer, Mapbox-Token und Sprache der Ortsnamen (z. B. `de`, leer = Vorgabe des Dienstes), Umkreis für die Ortsauswahl und ein Knopf „Check“, der den gewählten Dienst mit den eingetragenen Werten abfragt; für „Höhe ermitteln“ die Quelle (SRTM, Lücken per openrouteservice – Standard / nur SRTM / nur openrouteservice), der SRTM-Ordner, das Download-Format (SRTM1, außerhalb von 60° N – 56° S SRTM3 – Standard seit 19.11.2026 / SRTM3), die Interpolation (bilinear – Standard / nächster Gitterpunkt) und der openrouteservice-Schlüssel mit „Check“ (Höhe von München); später die zuletzt verwendeten Sync-Parameter.
 
 ### Bewusst nicht in Version 1
 
@@ -145,7 +145,7 @@ Das Layout ist an GeoSetter angelehnt:
 
 - **Werkzeugleiste:** Ordnerpfad, Häkchen „Unterordner“, „Edit…“, „Find place“ (Ort ermitteln), „Find altitude“ (Höhe ermitteln), „Track sync…“, Undo, Redo und „Speichern (n)“ mit der Anzahl ungespeicherter Dateien. Eigene Icon-Leisten je Bereich kommen später.
 - **Links oben:**
-  - Statusfilter als Chips mit Anzahl.
+  - Filterleiste: je Gruppe ein Knopf, ein Klick schaltet weiter (z. B. beliebig → ohne → mit Koordinaten); ein Knopf, der filtert, ist hervorgehoben und zeigt die Anzahl, z. B. „Without coordinates (773)“. „Reset“ zeigt alles. Der Filter wird gemerkt und beim nächsten Start wiederhergestellt. Eine bearbeitete Datei verlässt den Filter sofort (Entscheidung vom 05.11.2026).
   - Darunter die Dateiliste. Spalten: Name, Aufnahmezeit, Koordinaten (Grad/Min/Sek, z. B. `N46°40'48.05"; E11°5'28.61"`), Höhe, Ländercode, Land, Region, Ort, Sublocation, Zeitzone.
   - Spalten lassen sich über den Menüknopf im Tabellenkopf ausblenden. Geänderte, noch nicht gespeicherte Werte sind markiert (orange, fett).
   - Die Tabelle ist nicht editierbar. Die Auswahl kann mehrere Dateien umfassen.
@@ -218,12 +218,13 @@ Nach dem Laden eines Ordners ist die Karte auf alle Dateien eingepasst. Die erst
    - GeoNames: Abgefragt werden bis zu 30 Orte im Umkreis von 10 km (ohne Umkreis liefert GeoNames nur den nächsten Ort); liegt keiner im Umkreis, der nächste Ort überhaupt. Ort ist der nächste besiedelte Ort, der kein Stadtteil ist; ein Stadtteil (PPLX, z. B. Eixample in Barcelona) wird Sublocation, wenn er der nächste Ort überhaupt ist. Historische, verlassene und zerstörte Orte (PPLCH, PPLH, PPLQ, PPLW – z. B. „Roman Catholic Diocese of Como“, „Contea di Bergamo (medievale)“) werden ignoriert (Vergleich mit GeoSetter vom 19.11.2026). Enthält die Antwort nur Stadtteile (z. B. am Bahnhof Milano Centrale sind die 30 nächsten Orte Stadtteile von Mailand), holt eine zweite Anfrage nur Städte (`cities1000`) und nimmt die nächste als Ort.
    - **Auswahl wie GeoSetter (Plan 5c):** Liegen mehrere Orte bzw. Stadtteile innerhalb des Umkreises aus den Einstellungen (Standard 1 km, 0 = nie fragen), fragt nach dem Lauf je Gruppe gleicher Kandidaten ein Fenster „Choose place“: Vorschau, Liste „Region; Ort; Stadtteil (Entfernung)“, editierbare Felder Region, Ort, Sublocation.
      - „Use“ übernimmt die Auswahl für diese Dateien, „Cancel“ lässt sie unverändert.
-     - „Use for all“ (nur wenn weitere Gruppen folgen) beantwortet den Rest des Laufs ohne weitere Fenster. Eine andere Gruppe bekommt die Auswahl aber nur, wenn der gewählte Ort auch unter ihren Kandidaten ist, sonst ihre beste Antwort.
+     - „Use for all“ (nur wenn weitere Gruppen folgen) beantwortet den Rest des Laufs ohne weitere Fenster. Eine andere Gruppe bekommt die Auswahl aber nur, wenn der gewählte Ort auch unter ihren Kandidaten ist, sonst ihre beste Antwort. „Nearest for all“ (ebenso nur mit weiteren Gruppen, Plan 7) gibt dieser und allen folgenden Gruppen ohne Fenster ihre beste Antwort, wie GeoSetters „immer den nächsten“; die Einstellung „Umkreis“ bleibt unverändert.
      - Angeboten werden nur Orte und Stadtteile, keine Firmen oder Gebäude (anders als GeoSetter). Mapbox liefert nur einen Treffer, dort wird nie gefragt.
      - Alles bleibt ein Undo-Schritt.
    - **Höhe (Plan 5b):** ohne Raster – jede Position einmal, denn die Höhe ändert sich schon auf wenigen Metern. Umfang wie bei „Find place“: die ausgewählten Dateien (überschrieben) oder alle gelisteten ohne Höhe.
      - Quelle aus den Einstellungen: zuerst die SRTM-Kacheln (`.hgt`, SRTM1 oder SRTM3) aus dem SRTM-Ordner in einem Aufruf, die Lücken per openrouteservice; oder nur eine der beiden.
      - Fehlende Kacheln: Rückfrage mit Kachelnamen und Größe nach oben („up to … MB“); bei „Ja“ lädt ein Hintergrund-Task sie mit Fortschritt. SRTM1 je Kachel von ESA (`step.esa.int`, 60° N – 56° S), SRTM3 in Blöcken von viewfinderpanoramas.org (Blocknamen wie in GPXEditor). Ein Download-Fehler stoppt die übrigen Downloads nicht und wird mit dem Ergebnis gemeldet; es geht mit den vorhandenen Kacheln weiter, bei „Nein“ ebenso. Ob eine Kachel da ist, entscheidet die Dateigröße (SRTM1 oder SRTM3), ohne die Datei zu lesen.
+     - **SRTM1 und Upgrade (Plan 7):** SRTM3 (90 m) ist an steilen Hängen zu grob – am Comer See lag es 30–60 m unter GeoSetter, SRTM1 (30 m) innerhalb von etwa 10 m (Messung vom 19.11.2026; die Kacheln sind nicht verschoben). Standard ist deshalb SRTM1, außerhalb von 60° N – 56° S automatisch SRTM3. Ist SRTM1 eingestellt und liegt nur SRTM3 im Ordner, fragt die Rückfrage auch nach diesen Kacheln („only as SRTM3 … download SRTM1, better in the mountains“); die SRTM1-Datei ersetzt die SRTM3-Datei. Eine SRTM1-Kachel wird nie durch SRTM3 ersetzt, auch nicht durch einen SRTM3-Block. Ein gescheitertes Upgrade lässt die SRTM3-Kachel stehen und wird in der Sitzung nicht noch einmal angeboten.
      - Interpolation: bilinear aus den vier Nachbarpunkten (Standard) oder nächster Gitterpunkt; Lücken in der Kachel (-32768) zählen nicht.
      - openrouteservice: höchstens 1000 Punkte je Anfrage, 1,5 s Pause zwischen den Anfragen (40 je Minute mit dem freien Schlüssel), Wiederholung nach 1, 2 und 4 s. Ein erschöpftes Kontingent, ein abgelehnter Schlüssel oder ein bleibender Fehler bricht den openrouteservice-Teil ab; die SRTM-Höhen bleiben. Ohne Schlüssel kommt die Meldung nur, wenn es Lücken gibt. Passt eine Antwort nicht zu den gefragten Punkten (Anzahl oder Position), gilt der Block als fehlgeschlagen.
      - Die Höhe wird auf 0,1 m gerundet.
@@ -241,7 +242,7 @@ Nach dem Laden eines Ordners ist die Karte auf alle Dateien eingepasst. Die erst
 | ExifTool-Prozess stürzt ab oder hängt (Timeout) | Prozess neu starten, Block einmal wiederholen, danach Fehler melden |
 | Schreibfehler bei einer Datei | Der Speicherlauf läuft weiter. Die Datei behält `pending` und wird markiert. Am Ende gibt es eine Zusammenfassung. |
 | Datei wurde seit dem Laden von außen geändert (Änderungszeit) | Es erscheint eine Warnung, die Datei wird übersprungen und behält `pending`. |
-| Dienstfehler oder Ratenlimit | Erneuter Versuch mit wachsender Wartezeit. Danach bleibt die Datei „ohne Ort“ bzw. „ohne Höhe“, und am Ende gibt es eine Zusammenfassung. |
+| Dienstfehler oder Ratenlimit | Erneuter Versuch mit wachsender Wartezeit. Danach bleibt die Datei „ohne Ort“ bzw. „ohne Höhe“, und am Ende gibt es eine Zusammenfassung. Die Meldung enthält den Text des Dienstes (openrouteservice, Plan 7); ein aufgebrauchtes Kontingent bricht ab, auch wenn es als HTTP 429 kommt. |
 | SRTM-Ordner fehlt bzw. openrouteservice-Schlüssel fehlt (nur openrouteservice) | „Find altitude“ meldet, was in den Einstellungen fehlt, und fragt nichts ab. |
 | Download von SRTM-Kacheln schlägt fehl (z. B. Meereskachel bei ESA, HTML statt Zip, Verbindung hängt) | Die übrigen Downloads laufen weiter; ein Download ohne neue Daten für eine Minute bricht ab. Danach geht es mit den vorhandenen Kacheln und openrouteservice weiter, und die Meldung nach dem Lauf nennt je Kachel den Grund. Nicht gelieferte Kacheln werden in dieser Sitzung nicht noch einmal angeboten. Halb geladene Dateien bleiben nicht liegen, kaputte Kacheln (falsche Größe) werden ersetzt. |
 | Ungespeicherte Änderungen beim Schließen oder Ordnerwechsel | Rückfrage: Speichern, Verwerfen oder Abbrechen |
