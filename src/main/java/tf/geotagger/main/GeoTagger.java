@@ -52,7 +52,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
@@ -1288,15 +1287,8 @@ public class GeoTagger implements Initializable {
             return;
         }
         final boolean include = includeSubfoldersCheck.isSelected();
-        // reloading drops unsaved changes - asked first; on "Cancel" the check box goes back
-        final AtomicBoolean reloaded = new AtomicBoolean(false);
-        confirmUnsavedChanges(() -> {
-            reloaded.set(true);
-            loadAndRemember(openFolder);
-        });
-        if (!reloaded.get() && !busy) {
-            includeSubfoldersCheck.setSelected(!include);
-        }
+        // reloading drops unsaved changes - asked first; on "Cancel" and if saving fails the check box goes back (plan 8)
+        confirmUnsavedChanges(() -> loadAndRemember(openFolder), () -> includeSubfoldersCheck.setSelected(!include));
     }
 
     private void loadAndRemember(Path newFolder) {
@@ -1398,7 +1390,7 @@ public class GeoTagger implements Initializable {
 
     @FXML
     private void save() {
-        saveChanges(null);
+        saveChanges(null, null);
     }
 
     /**
@@ -1406,8 +1398,10 @@ public class GeoTagger implements Initializable {
      *
      * @param afterSuccess what to do once everything is saved (e.g. close the window), may be null - not called if a
      * file couldn't be saved
+     * @param afterFailure what to do if a file couldn't be saved (e.g. undo what led to saving), may be null
      */
-    private void saveChanges(Runnable afterSuccess) {
+    private void saveChanges(Runnable afterSuccess, Runnable afterFailure) {
+        final Runnable failed = afterFailure == null ? () -> { } : afterFailure;
         final List<MediaFile> changed = files.stream().filter(MediaFile::isChanged).toList();
         if (changed.isEmpty()) {
             if (afterSuccess != null) {
@@ -1419,6 +1413,7 @@ public class GeoTagger implements Initializable {
             // "Save" was chosen - closing or switching the folder now would silently lose the changes
             ShowAlerts.getInstance().showAlert(Alert.AlertType.ERROR, GeoTaggerManager.TITLE, "Nothing saved",
                     "ExifTool isn't usable - please check the preferences. Your changes are kept.");
+            failed.run();
             return;
         }
         final MetadataWriter fileWriter = writer;
@@ -1446,6 +1441,7 @@ public class GeoTagger implements Initializable {
             if (SaveSummary.hasProblems(result)) {
                 ShowAlerts.getInstance().showAlert(Alert.AlertType.WARNING, GeoTaggerManager.TITLE,
                         "Not all files were saved", summary);
+                failed.run();
             } else if (afterSuccess != null) {
                 afterSuccess.run();
             }
@@ -1456,6 +1452,7 @@ public class GeoTagger implements Initializable {
             statusLabel.setText("Saving failed");
             ShowAlerts.getInstance().showAlert(Alert.AlertType.ERROR, GeoTaggerManager.TITLE, "Saving failed",
                     String.valueOf(task.getException().getMessage()));
+            failed.run();
         });
         runTask(task);
     }
@@ -1466,6 +1463,16 @@ public class GeoTagger implements Initializable {
      * @param proceed what to do afterwards (e.g. open another folder) - not called on "Cancel" or if saving failed
      */
     private void confirmUnsavedChanges(Runnable proceed) {
+        confirmUnsavedChanges(proceed, () -> { });
+    }
+
+    /**
+     * Asks what to do with unsaved changes before they would get lost - see spec, section "Fehlerbehandlung".
+     *
+     * @param proceed what to do afterwards (e.g. open another folder) - not called on "Cancel" or if saving failed
+     * @param notProceeded what to do instead on "Cancel" or if saving failed, e.g. set a check box back (plan 8)
+     */
+    private void confirmUnsavedChanges(Runnable proceed, Runnable notProceeded) {
         final long changed = files.stream().filter(MediaFile::isChanged).count();
         if (changed == 0) {
             proceed.run();
@@ -1477,10 +1484,11 @@ public class GeoTagger implements Initializable {
                 GeoTaggerManager.TITLE, changed + " files have unsaved changes", "Save them before continuing?",
                 saveChanges, discard, ButtonType.CANCEL);
         if (answer.isEmpty() || answer.get() == ButtonType.CANCEL) {
+            notProceeded.run();
             return;
         }
         if (answer.get() == saveChanges) {
-            saveChanges(proceed);
+            saveChanges(proceed, notProceeded);
         } else {
             proceed.run();
         }

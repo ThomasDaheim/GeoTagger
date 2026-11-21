@@ -28,12 +28,18 @@ package tf.geotagger.main;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.DialogPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TableColumn;
@@ -52,6 +58,7 @@ import org.testfx.framework.junit5.Start;
 import org.testfx.framework.junit5.Stop;
 import org.testfx.util.WaitForAsyncUtils;
 import tf.exiftool.ExifTool;
+import tf.geo.LatLon;
 import tf.geotagger.metadata.ExifToolTestSupport;
 import tf.geotagger.metadata.TestFiles;
 import tf.geotagger.model.MediaFile;
@@ -159,6 +166,40 @@ class GeoTaggerUiTest {
 
         robot.clickOn("#includeSubfoldersCheck");
         UiTestSupport.waitUntilIdle(controller);
+        assertEquals(1, table.getItems().size());
+    }
+
+    @Test
+    void subfolderCheckGoesBackWhenSavingFails(FxRobot robot) throws IOException, TimeoutException {
+        // plan 8: "Save" chosen, saving failed - the check box stayed switched although the folder wasn't read again
+        final Path a = TestFiles.image(dir, "a.jpg");
+        TestFiles.image(Files.createDirectory(dir.resolve("sub")), "b.jpg");
+        robot.interact(() -> controller.loadFolder(dir, false));
+        UiTestSupport.waitUntilIdle(controller);
+        final TableView<MediaFile> table = robot.lookup("#mediaTable").queryTableView();
+        robot.interact(() -> controller.setPosition(List.of(fileNamed(table, "a.jpg")), new LatLon(46.5, 11.5), "Test"));
+        // changed outside GeoTagger since loading - the file is skipped when saving
+        Files.setLastModifiedTime(a, FileTime.from(Instant.now().plusSeconds(3600)));
+        final CheckBox check = robot.lookup("#includeSubfoldersCheck").queryAs(CheckBox.class);
+        assertFalse(check.isSelected());
+
+        // the question is modal - the click mustn't wait for it to close
+        WaitForAsyncUtils.asyncFx(check::fire);
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> robot.lookup(".dialog-pane").tryQuery().isPresent());
+        final DialogPane question = robot.lookup(".dialog-pane").queryAs(DialogPane.class);
+        final Button save = question.getButtonTypes().stream().filter(type -> "Save".equals(type.getText()))
+                .map(type -> (Button) question.lookupButton(type)).findFirst().orElseThrow();
+        robot.interact(save::fire);
+        WaitForAsyncUtils.waitFor(15, TimeUnit.SECONDS, () -> robot.lookup(".dialog-pane").queryAll().stream()
+                .anyMatch(pane -> ((DialogPane) pane).getHeaderText() != null
+                        && ((DialogPane) pane).getHeaderText().contains("Not all files were saved")));
+        final DialogPane warning = robot.lookup(".dialog-pane").queryAll().stream().map(DialogPane.class::cast)
+                .filter(pane -> pane.getHeaderText() != null && pane.getHeaderText().contains("Not all files were saved"))
+                .findFirst().orElseThrow();
+        robot.interact(() -> ((Button) warning.lookupButton(ButtonType.OK)).fire());
+        UiTestSupport.waitUntilIdle(controller);
+
+        assertFalse(check.isSelected());
         assertEquals(1, table.getItems().size());
     }
 

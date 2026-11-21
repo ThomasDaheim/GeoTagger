@@ -30,6 +30,7 @@ import java.util.Deque;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -233,7 +234,32 @@ public class DetailsPane extends GridPane {
 
     // blanks around the text don't count - otherwise a space in a "(different)" field would delete the values
     private boolean isChanged(Field field, String text) {
-        return !text.trim().equals(shownTexts.get(field));
+        return !sameValue(field, text, shownTexts.get(field));
+    }
+
+    /**
+     * Whether a text stands for the shown value - also in another form, e.g. "46,5" for "46.5" (plan 8: an empty undo
+     * step otherwise). Text that can't be parsed is compared as text.
+     *
+     * @param field field of the text
+     * @param text text in the field
+     * @param shown text shown for the files' value - empty for no value or "(different)"
+     * @return true if the text stands for the shown value
+     */
+    static boolean sameValue(Field field, String text, String shown) {
+        final String trimmed = text.trim();
+        if (trimmed.equals(shown)) {
+            return true;
+        }
+        if (trimmed.isEmpty() || shown.isEmpty()) {
+            // a value typed into an empty field, or a value deleted
+            return false;
+        }
+        try {
+            return Objects.equals(FieldText.parse(field, trimmed), FieldText.parse(field, shown));
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 
     private void check(Field field) {
