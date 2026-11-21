@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import tf.geo.service.NearbyPlace;
 import tf.geo.service.Place;
 import tf.geotagger.model.MediaFile;
@@ -53,8 +54,9 @@ public final class PlaceChoices {
     }
 
     /**
-     * "Use for all": the choice applies to another group only if the chosen city is near it as well - a district of
-     * Barcelona never lands on photos from Rome.
+     * "Use for all": the choice applies to another group only if the chosen city is near it as well - same country code,
+     * state and city name; a district of Barcelona never lands on photos from Rome, San Martino in Trentino not on
+     * photos from San Martino in Tuscany (plan 8).
      *
      * @param chosen place chosen (and maybe edited) in the dialog
      * @param candidates places near the other group, best answer first
@@ -64,7 +66,9 @@ public final class PlaceChoices {
     public static Place forOtherGroup(Place chosen, List<NearbyPlace> candidates) {
         if (chosen.city() != null) {
             for (NearbyPlace candidate : candidates) {
-                if (chosen.city().equals(candidate.place().city())) {
+                final Place place = candidate.place();
+                if (chosen.city().equals(place.city()) && Objects.equals(chosen.countryCode(), place.countryCode())
+                        && Objects.equals(chosen.state(), place.state())) {
                     return new Place(candidate.place().countryCode(), candidate.place().country(), chosen.state(), chosen.city(),
                             chosen.sublocation());
                 }

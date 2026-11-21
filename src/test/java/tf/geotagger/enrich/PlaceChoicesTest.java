@@ -72,4 +72,16 @@ class PlaceChoicesTest {
         // a district of Barcelona must never land on photos from Rome
         assertEquals(ROME.get(0).place(), PlaceChoices.forOtherGroup(chosen, ROME));
     }
+
+    @Test
+    void sameCityNameInAnotherStateIsNoMatch() {
+        // plan 8: there are many San Martinos in Italy - the name alone is no match
+        final Place chosen = new Place("IT", "Italien", "Trentino-Südtirol", "San Martino", "Centro");
+        final List<NearbyPlace> tuscany = List.of(
+                new NearbyPlace(new Place("IT", "Italien", "Toskana", "San Martino", null), 0.4),
+                new NearbyPlace(new Place("IT", "Italien", "Toskana", "Pisa", null), 2.0));
+
+        // the best answer of the other group, not the choice from Trentino
+        assertEquals(tuscany.get(1).place(), PlaceChoices.forOtherGroup(chosen, List.of(tuscany.get(1), tuscany.get(0))));
+    }
 }

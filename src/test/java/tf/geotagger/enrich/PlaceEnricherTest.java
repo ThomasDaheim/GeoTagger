@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import tf.geo.LatLon;
 import tf.geo.service.GeoServiceException;
 import tf.geo.service.NearbyPlace;
 import tf.geo.service.Place;
@@ -226,16 +227,32 @@ class PlaceEnricherTest {
     }
 
     @Test
-    void notFoundIsReportedAndCached() throws InterruptedException {
+    void emptyAnswersAreNotCached() throws InterruptedException {
+        // plan 8: an empty answer may be a passing hiccup of the service - the next run asks again
         final FakeGeocoder geocoder = new FakeGeocoder(INTERVAL, Optional.empty());
         final MediaFile a = file("a.jpg", 0.5, -30.5);
 
         final PlaceRun run = enricher(geocoder).run(List.of(a), (done, total) -> { });
-        final PlaceRun second = enricher(geocoder).run(List.of(a), (done, total) -> { });
 
         assertEquals(List.of(a), run.notFound());
+        assertTrue(cache.isEmpty());
+        final PlaceRun second = enricher(geocoder).run(List.of(a), (done, total) -> { });
         assertEquals(List.of(a), second.notFound());
-        assertEquals(1, geocoder.requests().size());
+        assertEquals(2, geocoder.requests().size());
+    }
+
+    @Test
+    void cachedCellsCountAfterAStop() throws InterruptedException {
+        // plan 8: after the quota was used up, cells already known kept failing although their place was in the cache
+        final MediaFile a = file("a.jpg", 46.67, 11.16);
+        final MediaFile b = file("b.jpg", 46.5, 11.35);
+        cache.put(GridCell.of(new LatLon(46.5, 11.35)), List.of(new NearbyPlace(BOZEN, 0.5)));
+        final FakeGeocoder geocoder = new FakeGeocoder(INTERVAL, error(GeoServiceException.Kind.QUOTA_EXCEEDED));
+
+        final PlaceRun run = enricher(geocoder).run(List.of(a, b), (done, total) -> { });
+
+        assertEquals(Map.of(b, BOZEN), run.places());
+        assertEquals(List.of(a), run.failed());
     }
 
     @Test

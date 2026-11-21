@@ -54,8 +54,8 @@ public final class PlaceEnricher {
 
     /**
      * @param geocoder service to ask
-     * @param cache answers of earlier runs with the same service and language (places nearby, empty = nothing found) -
-     * filled by this run
+     * @param cache answers of earlier runs with the same service and language (places nearby) - filled by this run;
+     * empty answers aren't kept
      * @param sleeper waits between requests
      * @param choiceRadiusKm more than one place within this distance: the user chooses - 0 never asks
      */
@@ -91,10 +91,11 @@ public final class PlaceEnricher {
         for (Map.Entry<GridCell, List<MediaFile>> entry : cells.entrySet()) {
             final GridCell cell = entry.getKey();
             final List<MediaFile> cellFiles = entry.getValue();
-            if (stopped) {
-                failed.addAll(cellFiles);
-            } else if (cache.containsKey(cell)) {
+            if (cache.containsKey(cell)) {
+                // also after a stop - the place is known without a request (plan 8)
                 add(cache.get(cell), cellFiles, places, choices, notFound);
+            } else if (stopped) {
+                failed.addAll(cellFiles);
             } else {
                 if (requested) {
                     sleeper.sleep(geocoder.minRequestInterval());
@@ -102,7 +103,10 @@ public final class PlaceEnricher {
                 requested = true;
                 try {
                     final List<NearbyPlace> nearby = request(cell);
-                    cache.put(cell, nearby);
+                    if (!nearby.isEmpty()) {
+                        // an empty answer may be a passing hiccup of the service - asked again next time (plan 8)
+                        cache.put(cell, nearby);
+                    }
                     add(nearby, cellFiles, places, choices, notFound);
                 } catch (GeoServiceException ex) {
                     failed.addAll(cellFiles);
