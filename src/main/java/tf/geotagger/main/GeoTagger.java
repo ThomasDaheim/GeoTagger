@@ -738,7 +738,7 @@ public class GeoTagger implements Initializable {
         if (toDownload.isEmpty()) {
             lookUpAltitudes(scope, List.of());
         } else if (confirmDownload.test(toDownload)) {
-            downloadTiles(toDownload.all(), format, notAtEsa, scope);
+            downloadTiles(toDownload, format, notAtEsa, scope);
         } else {
             // "No" to an upgrade: the SRTM3 tiles are good enough for this session - not asked again (final review of
             // plan 7); missing tiles are asked again, without them there is no altitude from SRTM
@@ -763,14 +763,16 @@ public class GeoTagger implements Initializable {
     }
 
     // in the background with progress - afterwards the lookup runs, also if the download failed (with the tiles there);
-    // its problems are shown with the result of the lookup. Tiles ESA has no SRTM1 file of come as SRTM3 (plan 8).
-    private void downloadTiles(List<String> tiles, SrtmFormat format, Set<String> notAtEsa, List<MediaFile> scope) {
+    // its problems are shown with the result of the lookup. Tiles ESA has no SRTM1 file of come as SRTM3 (plan 8) - a
+    // missing one also right after ESA's first 404 (final review of plan 8).
+    private void downloadTiles(AltitudeQuestions.Tiles tiles, SrtmFormat format, Set<String> notAtEsa, List<MediaFile> scope) {
         final Path srtmFolder = Path.of(GeoTaggerPreferences.SRTM_FOLDER.getAsString().trim());
         final SrtmDownloader downloader = srtmDownloader;
-        final List<String> srtm1 = tiles.stream().filter(tile -> downloadFormat(tile, format, notAtEsa) == SrtmFormat.SRTM1).toList();
-        final List<String> srtm3 = tiles.stream().filter(tile -> downloadFormat(tile, format, notAtEsa) == SrtmFormat.SRTM3).toList();
+        final List<String> all = tiles.all();
+        final List<String> srtm1 = all.stream().filter(tile -> downloadFormat(tile, format, notAtEsa) == SrtmFormat.SRTM1).toList();
+        final List<String> srtm3 = all.stream().filter(tile -> downloadFormat(tile, format, notAtEsa) == SrtmFormat.SRTM3).toList();
         final int srtm1Files = downloader.sources(srtm1, SrtmFormat.SRTM1).size();
-        final int files = srtm1Files + downloader.sources(srtm3, SrtmFormat.SRTM3).size();
+        final int plannedFiles = srtm1Files + downloader.sources(srtm3, SrtmFormat.SRTM3).size();
         final Task<SrtmDownloader.Result> task = new Task<>() {
             @Override
             protected SrtmDownloader.Result call() throws IOException {
@@ -779,22 +781,33 @@ public class GeoTagger implements Initializable {
                 final List<String> missing = new ArrayList<>();
                 final List<String> problems = new ArrayList<>();
                 final List<String> notOnServer = new ArrayList<>();
+                final List<String> asSrtm3 = new ArrayList<>(srtm3);
                 if (!srtm1.isEmpty()) {
                     final SrtmDownloader.Result result = downloader.download(srtm1, SrtmFormat.SRTM1, srtmFolder,
-                            (done, total) -> progress(done, files));
+                            (done, total) -> progress(done, plannedFiles));
                     present.addAll(result.present());
-                    missing.addAll(result.missing());
                     problems.addAll(result.problems());
                     // only ESA's 404 counts - viewfinderpanoramas has its blocks
                     notOnServer.addAll(result.notOnServer());
+                    for (String tile : result.missing()) {
+                        if (result.notOnServer().contains(tile) && tiles.missing().contains(tile)) {
+                            // not in the folder at all: SRTM3 is better than nothing
+                            asSrtm3.add(tile);
+                        } else {
+                            missing.add(tile);
+                        }
+                    }
                 }
-                if (!srtm3.isEmpty()) {
-                    final SrtmDownloader.Result result = downloader.download(srtm3, SrtmFormat.SRTM3, srtmFolder,
+                if (!asSrtm3.isEmpty()) {
+                    final int files = srtm1Files + downloader.sources(asSrtm3, SrtmFormat.SRTM3).size();
+                    final SrtmDownloader.Result result = downloader.download(asSrtm3, SrtmFormat.SRTM3, srtmFolder,
                             (done, total) -> progress(srtm1Files + done, files));
                     present.addAll(result.present());
                     missing.addAll(result.missing());
                     problems.addAll(result.problems());
                 }
+                // ESA's 404 for a tile that came as SRTM3 is nothing to warn about
+                problems.removeIf(problem -> present.stream().anyMatch(problem::contains));
                 return new SrtmDownloader.Result(present, missing, problems, notOnServer);
             }
 

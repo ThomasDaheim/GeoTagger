@@ -28,9 +28,11 @@ package tf.geotagger.main;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -65,6 +67,8 @@ public class DetailsPane extends GridPane {
             Field.SUBLOCATION, "Sublocation",
             Field.TIME_OFFSET, "Time zone (UTC offset)"));
     private static final String ERROR_STYLE = "-fx-border-color: red;";
+    // fields whose text may stand for the same value in another form, e.g. "46,5" and "46.5"
+    private static final Set<Field> NUMBERS = EnumSet.of(Field.LATITUDE, Field.LONGITUDE, Field.ALTITUDE, Field.TIME_OFFSET);
     // width in characters, e.g. "48° 08′ 14.5″ N" for the coordinates
     private static final Map<Field, Integer> COLUMNS = new EnumMap<>(Map.of(
             Field.LATITUDE, 14,
@@ -238,8 +242,8 @@ public class DetailsPane extends GridPane {
     }
 
     /**
-     * Whether a text stands for the shown value - also in another form, e.g. "46,5" for "46.5" (plan 8: an empty undo
-     * step otherwise). Text that can't be parsed is compared as text.
+     * Whether a text stands for the shown value - numbers and the time offset also in another form, e.g. "46,5" for
+     * "46.5" (plan 8: an empty undo step otherwise). Text that can't be parsed and the text fields are compared as text.
      *
      * @param field field of the text
      * @param text text in the field
@@ -251,8 +255,9 @@ public class DetailsPane extends GridPane {
         if (trimmed.equals(shown)) {
             return true;
         }
-        if (trimmed.isEmpty() || shown.isEmpty()) {
-            // a value typed into an empty field, or a value deleted
+        if (trimmed.isEmpty() || shown.isEmpty() || !NUMBERS.contains(field)) {
+            // a value typed into an empty field, or a value deleted; texts count as typed - "IT" over "it" is a correction
+            // (final review of plan 8)
             return false;
         }
         try {

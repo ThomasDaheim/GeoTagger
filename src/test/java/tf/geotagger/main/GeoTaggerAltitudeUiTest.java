@@ -436,6 +436,25 @@ class GeoTaggerAltitudeUiTest {
     }
 
     @Test
+    void missingTileNotAtEsaComesAsSrtm3InTheSameRun(FxRobot robot) throws TimeoutException {
+        // final review of plan 8: ESA answers 404 for the first time - the SRTM3 block comes right away, not only after a
+        // restart
+        GeoTaggerPreferences.SRTM_DOWNLOAD_FORMAT.put(SrtmFormat.SRTM1);
+        notAtEsa = true;
+        loadImages(robot);
+        selectOnly(robot);
+
+        findAltitudes(robot);
+
+        assertEquals(List.of(URI.create(ESA + TILE + ".SRTMGL1.hgt.zip"), URI.create("https://viewfinderpanoramas.org/dem3/L32.zip")),
+                downloads);
+        assertEquals(Set.of(TILE), EsaMissingTiles.load(LocalDate.now()));
+        assertEquals(TILE_ALTITUDE, fileNamed(robot, "a.jpg").altitude());
+        // the tile is there - nothing to warn about
+        assertTrue(robot.lookup(".dialog-pane").tryQuery().isEmpty());
+    }
+
+    @Test
     void srtm3FormatAsksNoUpgrade(FxRobot robot) throws TimeoutException, IOException {
         tileInFolder();
         loadImages(robot);

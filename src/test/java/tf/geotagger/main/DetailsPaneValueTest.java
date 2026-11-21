@@ -49,6 +49,12 @@ class DetailsPaneValueTest {
     }
 
     @Test
+    void textIsComparedAsTyped() {
+        // final review of plan 8: "IT" over a stored "it" is a correction - parsing upper-cases both
+        assertFalse(DetailsPane.sameValue(Field.COUNTRY_CODE, "IT", "it"));
+    }
+
+    @Test
     void differentStaysText() {
         // a field showing "(different)" is empty - only a text typed in is a change; unparsable text is compared as text
         assertTrue(DetailsPane.sameValue(Field.LATITUDE, " ", ""));
