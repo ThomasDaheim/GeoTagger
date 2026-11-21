@@ -74,13 +74,39 @@ public record SyncParameters(ZoneId cameraZone, Duration cameraOffset, Duration 
      * @param makerZones zones of the maker notes of (some of) the files - read only for the dialog, see
      * MetadataReader.makerZones
      * @param fallback zone to use if no file has an OffsetTimeOriginal or a zone in its maker notes
-     * @return suggested camera zone for the sync dialog
+     * @return suggested camera zone for the sync dialog, with where it comes from
      */
-    public static ZoneId suggestedCameraZone(List<MediaFile> files, Collection<ZoneOffset> makerZones, ZoneId fallback) {
+    public static ZoneSuggestion suggestCameraZone(List<MediaFile> files, Collection<ZoneOffset> makerZones, ZoneId fallback) {
         return mostFrequent(List.copyOf(makerZones))
-                .or(() -> mostFrequent(files.stream().map(MediaFile::timeOffset).toList()))
-                .<ZoneId>map(zone -> zone)
-                .orElse(fallback);
+                .map(zone -> new ZoneSuggestion(zone, ZoneSuggestion.Source.MAKER_NOTES))
+                .or(() -> mostFrequent(files.stream().map(MediaFile::timeOffset).toList())
+                        .map(zone -> new ZoneSuggestion(zone, ZoneSuggestion.Source.FILES)))
+                .orElse(new ZoneSuggestion(fallback, ZoneSuggestion.Source.SYSTEM));
+    }
+
+    /**
+     * The camera zone suggested for the sync dialog (plan 8).
+     *
+     * @param zone the suggested zone
+     * @param source where it comes from
+     */
+    public record ZoneSuggestion(ZoneId zone, Source source) {
+        /**
+         * Where a suggested zone comes from.
+         */
+        public enum Source {
+            /** the zone in the maker notes of the camera files, e.g. Canon:TimeZone */
+            MAKER_NOTES,
+            /** the OffsetTimeOriginal of the files */
+            FILES,
+            /** the zone of the system - nothing in the files */
+            SYSTEM
+        }
+
+        public ZoneSuggestion {
+            Objects.requireNonNull(zone);
+            Objects.requireNonNull(source);
+        }
     }
 
     private static Optional<ZoneOffset> mostFrequent(List<ZoneOffset> zones) {

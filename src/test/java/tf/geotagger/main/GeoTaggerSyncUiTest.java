@@ -478,6 +478,44 @@ class GeoTaggerSyncUiTest {
     }
 
     @Test
+    void zoneSourceIsShown(FxRobot robot) throws IOException, TimeoutException {
+        // plan 8: the user learns where the suggested zone comes from - the test images have neither maker notes nor
+        // OffsetTimeOriginal
+        loadFolder(robot);
+        loadTour(robot);
+        selectOnly(robot);
+        robot.clickOn("#trackSyncButton");
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS,
+                () -> robot.lookup("#syncApply").tryQuery().map(Node::isVisible).orElse(false));
+
+        assertEquals("system time zone", robot.lookup("#syncZoneSource").queryAs(Label.class).getText());
+        // any zone other than the system zone of the test machine
+        setZone(robot, "Asia/Tokyo".equals(java.time.ZoneId.systemDefault().getId()) ? "Europe/Berlin" : "Asia/Tokyo");
+        assertEquals("", robot.lookup("#syncZoneSource").queryAs(Label.class).getText());
+        click(robot, "#syncCancel");
+    }
+
+    @Test
+    void mapIsFittedAfterApply(FxRobot robot) throws IOException, TimeoutException {
+        // plan 8: the files that got a position were somewhere off the map (here: the map shows c.jpg in Rome)
+        loadFolder(robot);
+        UiTestSupport.waitUntilMapReady(controller);
+        loadTour(robot);
+        selectOnly(robot);
+        openSync(robot);
+
+        apply(robot);
+
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> Boolean.TRUE.equals(js("myMap.getBounds().contains([46.05, 11.1])")));
+    }
+
+    // runs the script on the JavaFX thread and returns its result
+    private Object js(String script) {
+        return WaitForAsyncUtils.waitFor(WaitForAsyncUtils.asyncFx(
+                () -> controller.mapPane().mapView().getWebView().getEngine().executeScript(script)));
+    }
+
+    @Test
     void cancelRestoresTheStatus(FxRobot robot) throws IOException, TimeoutException {
         // plan 7 (final review of plan 6): "Reading the camera time zone ..." stayed after Cancel
         loadFolder(robot);

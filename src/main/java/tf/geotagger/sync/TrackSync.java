@@ -78,6 +78,19 @@ public final class TrackSync {
     }
 
     /**
+     * The camera's files - the zone of the maker notes is read from these (plan 8).
+     *
+     * @param files e.g. the files of the dialog
+     * @return the images with a local capture time and without OffsetTimeOriginal, in their order
+     */
+    public static List<MediaFile> cameraFiles(List<MediaFile> files) {
+        return files.stream()
+                .filter(file -> file.mediaType() == MediaType.IMAGE && file.captureTime() != null
+                        && CameraClock.isCameraTime(file.captureTime(), file.timeOffset()))
+                .toList();
+    }
+
+    /**
      * The values the results with a position give - for one undo step; the files themselves aren't changed.
      *
      * @param results results of match()

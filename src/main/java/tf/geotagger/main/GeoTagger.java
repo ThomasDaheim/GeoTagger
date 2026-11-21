@@ -137,6 +137,7 @@ import tf.geotagger.model.FileFilter;
 import tf.geotagger.model.FilterGroup;
 import tf.geotagger.preview.Preview;
 import tf.geotagger.preview.PreviewProvider;
+import tf.geotagger.sync.FileScope;
 import tf.geotagger.sync.SyncSummary;
 import tf.geotagger.sync.TrackSync;
 import tf.geotagger.track.GpxCache;
@@ -910,8 +911,9 @@ public class GeoTagger implements Initializable {
 
     /**
      * "Track sync...": positions from GPX tracks by the capture time, see spec "Track-Sync-Dialog" and plan 6. Before
-     * the dialog opens the zones of the maker notes are read for some files without OffsetTimeOriginal - loading skips
-     * the maker notes. The result is one undo step.
+     * the dialog opens the zones of the maker notes are read for some camera files of its scope (images without
+     * OffsetTimeOriginal) - loading skips the maker notes. The result is one undo step; the map shows the files with
+     * their new positions afterwards.
      */
     @FXML
     private void trackSync() {
@@ -920,8 +922,10 @@ public class GeoTagger implements Initializable {
         }
         final List<MediaFile> listed = List.copyOf(mediaTable.getItems());
         final List<MediaFile> selected = selectionByUser ? List.copyOf(selectedFiles()) : List.of();
-        final List<Path> withoutOffset = (selected.isEmpty() ? listed : selected).stream()
-                .filter(file -> file.timeOffset() == null)
+        // the camera files the dialog starts with - not the first listed files, those may all be phone photos (plan 8)
+        final List<MediaFile> initialScope = TrackSync.scope(listed, selected,
+                selected.isEmpty() ? FileScope.WITHOUT_COORDINATES : FileScope.SELECTION, SyncSettings.load().overwrite());
+        final List<Path> withoutOffset = TrackSync.cameraFiles(initialScope).stream()
                 .limit(MAKER_ZONE_FILES)
                 .map(MediaFile::path)
                 .toList();
@@ -957,6 +961,8 @@ public class GeoTagger implements Initializable {
                     final Map<MediaFile, Map<Field, Object>> changes = TrackSync.changes(outcome.results(), outcome.parameters());
                     if (!changes.isEmpty()) {
                         perform(new ChangeFieldsAction("Track sync", changes));
+                        // the files with their new positions may be off the current map section (plan 8)
+                        mapPane.fitToFiles(List.copyOf(changes.keySet()));
                     }
                     statusLabel.setText(SyncSummary.applied(changes.size()));
                 }, this::updateStatus); // "Cancel": "Reading the camera time zone ..." mustn't stay (plan 7)

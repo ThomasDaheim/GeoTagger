@@ -54,18 +54,29 @@ class SyncParametersTest {
     @Test
     void makerZoneWhenNoFileHasOffsetTimeOriginal() {
         // user decision 18.11.2026: OffsetTimeOriginal, then the zone of the maker notes, then the system zone
-        assertEquals(ZoneOffset.ofHours(2), SyncParameters.suggestedCameraZone(List.of(WITHOUT_OFFSET),
-                List.of(ZoneOffset.ofHours(2), ZoneOffset.ofHours(1), ZoneOffset.ofHours(2)), BERLIN));
+        assertEquals(ZoneOffset.ofHours(2), SyncParameters.suggestCameraZone(List.of(WITHOUT_OFFSET),
+                List.of(ZoneOffset.ofHours(2), ZoneOffset.ofHours(1), ZoneOffset.ofHours(2)), BERLIN).zone());
     }
 
     @Test
     void makerZoneWinsOverOffsetTimeOriginal() {
         // user decision 18.11.2026: the zone is for the camera's files - files with OffsetTimeOriginal (phones) keep
         // their own time, their offset is only a hint when the camera has no zone in its maker notes
-        assertEquals(ZoneOffset.ofHours(2), SyncParameters.suggestedCameraZone(List.of(withOffset(ZoneOffset.ofHours(1)), WITHOUT_OFFSET),
-                List.of(ZoneOffset.ofHours(2), ZoneOffset.ofHours(2)), BERLIN));
-        assertEquals(ZoneOffset.ofHours(1), SyncParameters.suggestedCameraZone(List.of(withOffset(ZoneOffset.ofHours(1)), WITHOUT_OFFSET),
-                List.of(), BERLIN));
+        assertEquals(ZoneOffset.ofHours(2), SyncParameters.suggestCameraZone(List.of(withOffset(ZoneOffset.ofHours(1)), WITHOUT_OFFSET),
+                List.of(ZoneOffset.ofHours(2), ZoneOffset.ofHours(2)), BERLIN).zone());
+        assertEquals(ZoneOffset.ofHours(1), SyncParameters.suggestCameraZone(List.of(withOffset(ZoneOffset.ofHours(1)), WITHOUT_OFFSET),
+                List.of(), BERLIN).zone());
+    }
+
+    @Test
+    void suggestionTellsItsSource() {
+        // plan 8: the dialog shows where the zone comes from - a system zone is no finding about the camera
+        assertEquals(new SyncParameters.ZoneSuggestion(ZoneOffset.ofHours(2), SyncParameters.ZoneSuggestion.Source.MAKER_NOTES),
+                SyncParameters.suggestCameraZone(List.of(WITHOUT_OFFSET), List.of(ZoneOffset.ofHours(2)), BERLIN));
+        assertEquals(new SyncParameters.ZoneSuggestion(ZoneOffset.ofHours(1), SyncParameters.ZoneSuggestion.Source.FILES),
+                SyncParameters.suggestCameraZone(List.of(withOffset(ZoneOffset.ofHours(1)), WITHOUT_OFFSET), List.of(), BERLIN));
+        assertEquals(new SyncParameters.ZoneSuggestion(BERLIN, SyncParameters.ZoneSuggestion.Source.SYSTEM),
+                SyncParameters.suggestCameraZone(List.of(WITHOUT_OFFSET), List.of(), BERLIN));
     }
 
     @Test
@@ -92,8 +103,8 @@ class SyncParametersTest {
         final List<MediaFile> files = List.of(withOffset(ZoneOffset.ofHours(2)), TestMedia.image(LocalDateTime.parse("2026-09-02T11:08:00")),
                 withOffset(ZoneOffset.ofHours(1)), withOffset(ZoneOffset.ofHours(2)));
 
-        assertEquals(ZoneOffset.ofHours(2), SyncParameters.suggestedCameraZone(files, List.of(), BERLIN));
-        assertEquals(BERLIN, SyncParameters.suggestedCameraZone(
-                List.of(TestMedia.image(LocalDateTime.parse("2026-09-02T11:08:00"))), List.of(), BERLIN));
+        assertEquals(ZoneOffset.ofHours(2), SyncParameters.suggestCameraZone(files, List.of(), BERLIN).zone());
+        assertEquals(BERLIN, SyncParameters.suggestCameraZone(
+                List.of(TestMedia.image(LocalDateTime.parse("2026-09-02T11:08:00"))), List.of(), BERLIN).zone());
     }
 }

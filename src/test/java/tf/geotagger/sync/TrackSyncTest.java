@@ -76,6 +76,18 @@ class TrackSyncTest {
     }
 
     @Test
+    void cameraFilesAreImagesWithLocalTime() {
+        // plan 8: the zone of the maker notes is read from these - the first 20 listed files may all be phone photos
+        final MediaFile camera = shotAt("09:05:00");
+        final MediaFile phone = TestMedia.file(MediaType.IMAGE, new CaptureTime(LocalDateTime.parse("2026-09-02T09:05:00"), false),
+                Map.of(Field.TIME_OFFSET, ZoneOffset.ofHours(2)));
+        final MediaFile utc = TestMedia.file(MediaType.IMAGE, new CaptureTime(LocalDateTime.parse("2026-09-02T09:05:00"), true), Map.of());
+        final MediaFile video = TestMedia.file(MediaType.VIDEO, new CaptureTime(LocalDateTime.parse("2026-09-02T09:05:00"), false), Map.of());
+
+        assertEquals(List.of(camera), TrackSync.cameraFiles(List.of(phone, utc, camera, video)));
+    }
+
+    @Test
     void interpolatesBetweenNeighbours() {
         final MediaFile file = shotAt("09:05:00");
         final SyncResult result = match(file, UTC);

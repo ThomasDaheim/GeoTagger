@@ -145,6 +145,9 @@ final class SyncDialog {
     private final RadioButton filesSelection = radio("syncFilesSelection", "", filesGroup);
     private final CheckBox overwrite = check("syncOverwrite", "Overwrite existing");
     private final ComboBox<String> zone = new ComboBox<>();
+    // where the suggested zone comes from - empty once the zone is changed (plan 8)
+    private final Label zoneSource = new Label();
+    private String suggestedZone = "";
     private final ChoiceBox<String> offsetSign = new ChoiceBox<>();
     private final TextField offsetDays = field("syncOffsetDays", 3);
     private final TextField offsetHours = field("syncOffsetHours", 2);
@@ -238,7 +241,8 @@ final class SyncDialog {
         zone.setEditable(true);
         zone.getItems().setAll(ZoneId.getAvailableZoneIds().stream().sorted().toList());
         zone.setPrefWidth(220);
-        grid.addRow(2, new Label("Camera time zone:"), zone);
+        zoneSource.setId("syncZoneSource");
+        grid.addRow(2, new Label("Camera time zone:"), row(zone, zoneSource));
 
         offsetSign.setId("syncOffsetSign");
         offsetSign.getItems().setAll("+", "-");
@@ -336,7 +340,22 @@ final class SyncDialog {
         onlyPast.setSelected(settings.onlyPast());
         takeAltitude.setSelected(settings.takeAltitude());
         writeZone.setSelected(settings.writeTimeZone());
-        zone.getEditor().setText(SyncParameters.suggestedCameraZone(scope(), input.makerZones(), ZoneId.systemDefault()).getId());
+        final SyncParameters.ZoneSuggestion suggestion = SyncParameters.suggestCameraZone(scope(), input.makerZones(), ZoneId.systemDefault());
+        suggestedZone = suggestion.zone().getId();
+        zone.getEditor().setText(suggestedZone);
+        zoneSource.setText(sourceText(suggestion.source()));
+    }
+
+    /**
+     * @param source where a suggested zone comes from
+     * @return the text shown next to the zone
+     */
+    static String sourceText(SyncParameters.ZoneSuggestion.Source source) {
+        return switch (source) {
+            case MAKER_NOTES -> "from the camera (maker notes)";
+            case FILES -> "from the files' OffsetTimeOriginal";
+            case SYSTEM -> "system time zone";
+        };
     }
 
     private void listen() {
@@ -370,6 +389,12 @@ final class SyncDialog {
         for (TextField field : List.of(offsetDays, offsetHours, offsetMinutes, offsetSeconds, maxGap)) {
             field.setOnAction(ActionEvent::consume);
         }
+        // a zone set by hand comes from the user - the source of the suggestion no longer applies
+        zone.getEditor().textProperty().addListener((observable, oldValue, newValue) -> {
+            if (!suggestedZone.equals(newValue)) {
+                zoneSource.setText("");
+            }
+        });
         zone.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.ENTER) {
                 event.consume();
