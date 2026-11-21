@@ -601,7 +601,8 @@ public class GeoTagger implements Initializable {
 
     /**
      * One dialog per group of files with the same places nearby (like GeoSetter's "Ortsdaten auswählen"). "Use for all"
-     * answers the remaining groups without dialog, see PlaceChoices.forOtherGroup; "Cancel" leaves the group unchanged.
+     * answers the remaining groups without dialog, see PlaceChoices.forOtherGroup; "Nearest for all" leaves this and the
+     * remaining groups with their best answer, as without dialog (plan 7); "Cancel" leaves the group unchanged.
      *
      * @param run result of the lookup
      * @param chosen filled with the files whose place the user chose (in a dialog or with "Use for all")
@@ -624,10 +625,13 @@ public class GeoTagger implements Initializable {
                     previewOf(group.get(0)), i < groups.size() - 1);
             if (choice.isEmpty()) {
                 group.forEach(places::remove);
+            } else if (choice.get().scope() == PlaceChoiceDialog.Scope.NEAREST_FOR_ALL) {
+                // the best answers are in places already - not counted as chosen, like a run without dialog
+                break;
             } else {
                 group.forEach(file -> places.put(file, choice.get().place()));
                 chosen.addAll(group);
-                if (choice.get().forAll()) {
+                if (choice.get().scope() == PlaceChoiceDialog.Scope.FOR_ALL) {
                     forAll = choice.get().place();
                 }
             }

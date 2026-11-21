@@ -70,10 +70,23 @@ final class PlaceChoiceDialog {
     /**
      * What the user chose.
      *
-     * @param place the place - as chosen in the list, with the edited state, city and sublocation
-     * @param forAll true for "Use for all": the choice applies to the rest of the run
+     * @param place the place - as chosen in the list, with the edited state, city and sublocation; for NEAREST_FOR_ALL
+     * the first entry of the list as it came
+     * @param scope where the choice applies
      */
-    record Choice(Place place, boolean forAll) {
+    record Choice(Place place, Scope scope) {
+    }
+
+    /**
+     * Where a choice applies.
+     */
+    enum Scope {
+        /** these files */
+        THIS,
+        /** "Use for all": these files and the rest of the run, where the chosen city is near as well */
+        FOR_ALL,
+        /** "Nearest for all": these files and the rest of the run get their best answer, no more dialogs (plan 7) */
+        NEAREST_FOR_ALL
     }
 
     private PlaceChoiceDialog() {
@@ -155,25 +168,33 @@ final class PlaceChoiceDialog {
         use.setDefaultButton(true);
         final Button useForAll = new Button("Use for all");
         useForAll.setId("placeChoiceUseForAll");
+        // like GeoSetter's "always the nearest" - for this run only, the preference stays (user decision 19.11.2026)
+        final Button nearestForAll = new Button("Nearest for all");
+        nearestForAll.setId("placeChoiceNearestForAll");
         final Button cancel = new Button("Cancel");
         cancel.setId("placeChoiceCancel");
         cancel.setCancelButton(true);
         use.setOnAction(event -> {
-            result.set(new Choice(edited(list, state, city, sublocation), false));
+            result.set(new Choice(edited(list, state, city, sublocation), Scope.THIS));
             stage.close();
         });
         useForAll.setOnAction(event -> {
-            result.set(new Choice(edited(list, state, city, sublocation), true));
+            result.set(new Choice(edited(list, state, city, sublocation), Scope.FOR_ALL));
+            stage.close();
+        });
+        nearestForAll.setOnAction(event -> {
+            result.set(new Choice(candidates.get(0).place(), Scope.NEAREST_FOR_ALL));
             stage.close();
         });
         cancel.setOnAction(event -> stage.close());
         ButtonBar.setButtonData(use, ButtonBar.ButtonData.OK_DONE);
         ButtonBar.setButtonData(useForAll, ButtonBar.ButtonData.OTHER);
+        ButtonBar.setButtonData(nearestForAll, ButtonBar.ButtonData.OTHER);
         ButtonBar.setButtonData(cancel, ButtonBar.ButtonData.CANCEL_CLOSE);
         final ButtonBar buttons = new ButtonBar();
         buttons.getButtons().add(use);
         if (offerForAll) {
-            buttons.getButtons().add(useForAll);
+            buttons.getButtons().addAll(useForAll, nearestForAll);
         }
         buttons.getButtons().add(cancel);
 

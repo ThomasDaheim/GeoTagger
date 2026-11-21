@@ -224,6 +224,31 @@ class GeoTaggerPlaceUiTest {
     }
 
     @Test
+    void nearestForAllAnswersTheRestWithoutDialogs(FxRobot robot) throws TimeoutException {
+        // user decision 19.11.2026: like GeoSetter's "always the nearest" - for this run, the preference stays
+        loadImages(robot);
+        robot.interact(() -> controller.setPlaceService(() -> new FakeGeocoder(Duration.ZERO, BARCELONA, GRACIA)));
+        selectOnly(robot, "a.jpg", "b.jpg");
+        findPlacesAndWaitForChoice(robot);
+        final javafx.scene.control.Button nearest = robot.lookup("#placeChoiceNearestForAll").queryButton();
+        assertTrue(nearest.isVisible());
+
+        robot.interact(nearest::fire);
+        UiTestSupport.waitUntilIdle(controller);
+
+        // no second dialog - each file its best answer
+        assertFalse(robot.lookup("#placeChoiceUse").tryQuery().map(Node::isVisible).orElse(false));
+        final MediaFile a = fileNamed(robot, "a.jpg");
+        final MediaFile b = fileNamed(robot, "b.jpg");
+        assertEquals("Eixample", a.value(Field.SUBLOCATION));
+        assertEquals("Gràcia", b.value(Field.SUBLOCATION));
+        // one undo step for the whole run
+        robot.clickOn("#undoButton");
+        assertFalse(a.hasPlace());
+        assertEquals("Bozen", b.value(Field.CITY));
+    }
+
+    @Test
     void cancelKeepsTheseFiles(FxRobot robot) throws TimeoutException {
         loadImages(robot);
         // a first, b second - two cells with different places nearby, two dialogs
