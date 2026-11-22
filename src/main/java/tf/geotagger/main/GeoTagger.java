@@ -54,9 +54,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import javafx.application.HostServices;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ChangeListener;
@@ -75,11 +77,14 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.MultipleSelectionModel;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.SelectionMode;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.SplitMenuButton;
 import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
@@ -89,7 +94,9 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
+import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.Dragboard;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.TransferMode;
@@ -112,7 +119,9 @@ import tf.geo.service.SrtmDownloader;
 import tf.geo.service.SrtmElevationProvider;
 import tf.geo.service.SrtmFormat;
 import tf.geotagger.edit.ChangeFieldsAction;
+import tf.geotagger.edit.ClipboardText;
 import tf.geotagger.edit.FieldText;
+import tf.geotagger.edit.NearbyFiles;
 import tf.geotagger.enrich.AltitudeEnricher;
 import tf.geotagger.enrich.AltitudeRun;
 import tf.geotagger.enrich.AltitudeSource;
@@ -280,9 +289,31 @@ public class GeoTagger implements Initializable {
     private MetadataReader reader;
     private MetadataWriter writer;
     private PreviewProvider previewProvider;
+    // context menu of the file list (plan 9) - one for all rows, prepared for the file of the right click
+    private final ContextMenu fileMenu = new ContextMenu();
+    private final MenuItem copyCoordinatesItem = menuItem("copyCoordinatesItem", "Copy coordinates");
+    private final MenuItem copyImageDataItem = menuItem("copyImageDataItem", "Copy image data");
+    private final MenuItem pasteDataItem = menuItem("pasteDataItem", "Paste data");
+    private final MenuItem invertSelectionItem = menuItem("invertSelectionItem", "Invert selection");
+    private final Menu selectNearbyMenu = new Menu("Select nearby");
+    private final MenuItem showInExplorerItem = menuItem("showInExplorerItem", "Show in Explorer");
+    private final MenuItem openFileItem = menuItem("openFileItem", "Open with default application");
+    // the file of the right click
+    private MediaFile menuFile;
+    // "Show in Explorer" and "Open with default application" - UI tests set fakes
+    private Consumer<Path> showInExplorer = GeoTagger::showInWindowsExplorer;
+    private Consumer<Path> openFile = this::openWithDefaultApplication;
+    private HostServices hostServices;
+    // "Copy image data" reads all tags with ExifTool - in the background, one file at a time
+    private final ExecutorService clipboardReader = Executors.newSingleThreadExecutor(runnable -> {
+        final Thread thread = new Thread(runnable, "GeoTagger-clipboard");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
+        initFileMenu();
         initTable();
         initFilters();
         initPreview();
@@ -362,6 +393,7 @@ public class GeoTagger implements Initializable {
         trackListPane.dispose();
         mapPane.dispose();
         imageInfoPane.dispose();
+        clipboardReader.shutdownNow();
         closeExifTool();
         if (previewProvider != null) {
             previewProvider.clearCache();
@@ -533,8 +565,182 @@ public class GeoTagger implements Initializable {
                     editSelection();
                 }
             });
+            // right click: the context menu for the file of this row (plan 9) - a filter, so that the menu is prepared
+            // before the row shows it
+            row.itemProperty().addListener((observable, oldItem, item) -> row.setContextMenu(item == null ? null : fileMenu));
+            row.addEventFilter(ContextMenuEvent.CONTEXT_MENU_REQUESTED, event -> {
+                if (!row.isEmpty()) {
+                    fileMenuFor(row.getItem());
+                }
+            });
             return row;
         });
+    }
+
+    private static MenuItem menuItem(String id, String text) {
+        final MenuItem item = new MenuItem(text);
+        item.setId(id);
+        return item;
+    }
+
+    private void initFileMenu() {
+        copyCoordinatesItem.setOnAction(event -> copyCoordinates(menuFile));
+        copyImageDataItem.setOnAction(event -> copyImageData(menuFile));
+        pasteDataItem.setOnAction(event -> pasteData());
+        invertSelectionItem.setOnAction(event -> invertSelection());
+        showInExplorerItem.setOnAction(event -> showInExplorer.accept(menuFile.path()));
+        // explorer.exe exists on Windows only
+        showInExplorerItem.setVisible(System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows"));
+        openFileItem.setOnAction(event -> openFile.accept(menuFile.path()));
+        selectNearbyMenu.setId("selectNearbyMenu");
+        for (double meters : NearbyFiles.RADII) {
+            final MenuItem item = menuItem("selectNearby" + Math.round(meters), NearbyFiles.label(meters));
+            item.setOnAction(event -> selectNearby(new LatLon(menuFile.latitude(), menuFile.longitude()), meters));
+            selectNearbyMenu.getItems().add(item);
+        }
+        fileMenu.getItems().addAll(copyCoordinatesItem, copyImageDataItem, pasteDataItem, new SeparatorMenuItem(),
+                invertSelectionItem, selectNearbyMenu, new SeparatorMenuItem(), showInExplorerItem, openFileItem);
+    }
+
+    /**
+     * The context menu of the file list, prepared for a file - what a right click on its row opens.
+     *
+     * @param file the file of the right click
+     * @return the menu
+     */
+    // package private: UI tests fire its items without a right click
+    ContextMenu fileMenuFor(MediaFile file) {
+        menuFile = file;
+        copyCoordinatesItem.setDisable(!file.hasCoordinates());
+        selectNearbyMenu.setDisable(!file.hasCoordinates());
+        final int selected = selectedFiles().size();
+        pasteDataItem.setText("Paste data to " + selected + (selected == 1 ? " file" : " files"));
+        pasteDataItem.setDisable(busy || folder == null || selected == 0);
+        return fileMenu;
+    }
+
+    /**
+     * @param showInExplorer replaces "Show in Explorer" - for UI tests
+     * @param open replaces "Open with default application" - for UI tests
+     */
+    void setDesktopActions(Consumer<Path> showInExplorer, Consumer<Path> open) {
+        this.showInExplorer = Objects.requireNonNull(showInExplorer);
+        this.openFile = Objects.requireNonNull(open);
+    }
+
+    /**
+     * @param hostServices opens files with their default application
+     */
+    void setHostServices(HostServices hostServices) {
+        this.hostServices = hostServices;
+    }
+
+    private void copyCoordinates(MediaFile file) {
+        if (file.hasCoordinates()) {
+            putOnClipboard(ClipboardText.coordinates(file.latitude(), file.longitude()));
+            showStatus("Coordinates of " + displayName(file) + " copied");
+        }
+    }
+
+    // the block with the current values right away, the tags of the saved file read in the background
+    private void copyImageData(MediaFile file) {
+        final ExifTool tool = exifTool;
+        if (tool == null) {
+            putOnClipboard(ClipboardText.imageData(file, Map.of()));
+            showStatus("Image data of " + displayName(file) + " copied (without ExifTool tags)");
+            return;
+        }
+        clipboardReader.submit(() -> {
+            Map<String, String> tags;
+            try {
+                tags = tool.readAllTags(file.path());
+            } catch (RuntimeException ex) {
+                // ExifTool problems - the block alone is still worth copying
+                tags = Map.of();
+            }
+            final Map<String, String> read = tags;
+            Platform.runLater(() -> {
+                putOnClipboard(ClipboardText.imageData(file, read));
+                showStatus("Image data of " + displayName(file) + " copied");
+            });
+        });
+    }
+
+    // coordinates or image data from the clipboard for the selected files - one undo step
+    private void pasteData() {
+        final List<MediaFile> targets = selectedFiles();
+        if (busy || folder == null || targets.isEmpty()) {
+            return;
+        }
+        final Optional<Map<Field, Object>> values = ClipboardText.parse(Clipboard.getSystemClipboard().getString());
+        if (values.isEmpty()) {
+            showStatus("Nothing to paste - the clipboard has no coordinates");
+            return;
+        }
+        final Map<MediaFile, Map<Field, Object>> changes = new LinkedHashMap<>();
+        targets.forEach(file -> changes.put(file, values.get()));
+        perform(new ChangeFieldsAction("Paste", changes));
+        showStatus("Data pasted to " + targets.size() + (targets.size() == 1 ? " file" : " files"));
+    }
+
+    private void invertSelection() {
+        final Set<MediaFile> selected = new HashSet<>(selectedFiles());
+        selectInTable(mediaTable.getItems().stream().filter(file -> !selected.contains(file)).toList(), false);
+    }
+
+    // the listed files within the radius - like GeoSetter's links in its map popup
+    private void selectNearby(LatLon center, double meters) {
+        selectInTable(NearbyFiles.within(List.copyOf(mediaTable.getItems()), center, meters), false);
+    }
+
+    /**
+     * Selects files in the table - files hidden by the filter can't be selected.
+     *
+     * @param toSelect the files to select
+     * @param add true adds them to the selection, false replaces it
+     */
+    private void selectInTable(List<MediaFile> toSelect, boolean add) {
+        // in the order of the table
+        final int[] indices = toSelect.stream().mapToInt(mediaTable.getItems()::indexOf).filter(index -> index >= 0)
+                .sorted().toArray();
+        final MultipleSelectionModel<MediaFile> selection = mediaTable.getSelectionModel();
+        if (!add) {
+            selection.clearSelection();
+        }
+        // all at once: one change for the listeners - not a refresh and a pan to a single file per file
+        if (indices.length > 0) {
+            selection.selectIndices(indices[0], Arrays.copyOfRange(indices, 1, indices.length));
+            // the list shows the first of them
+            mediaTable.scrollTo(indices[0]);
+        }
+    }
+
+    private static void putOnClipboard(String text) {
+        final ClipboardContent content = new ClipboardContent();
+        content.putString(text);
+        Clipboard.getSystemClipboard().setContent(content);
+    }
+
+    // the status line shows the progress of a running task - then the message is dropped
+    private void showStatus(String text) {
+        if (!statusLabel.textProperty().isBound()) {
+            statusLabel.setText(text);
+        }
+    }
+
+    private static void showInWindowsExplorer(Path path) {
+        try {
+            new ProcessBuilder("explorer.exe", "/select," + path.toAbsolutePath()).start();
+        } catch (IOException ex) {
+            ShowAlerts.getInstance().showAlert(Alert.AlertType.ERROR, GeoTaggerManager.TITLE, "Explorer can't be started",
+                    String.valueOf(ex.getMessage()));
+        }
+    }
+
+    private void openWithDefaultApplication(Path path) {
+        if (hostServices != null) {
+            hostServices.showDocument(path.toUri().toString());
+        }
     }
 
     /**
@@ -1040,21 +1246,7 @@ public class GeoTagger implements Initializable {
         mapPane.setSelectionSupplier(this::selectedFiles);
         mapPane.setOnSetPosition((selected, position) -> setPosition(selected, position, "Set position"));
         // ctrl + drag on the map: the files in the rectangle - with shift added to the selection
-        mapPane.setOnAreaSelected((inside, shiftDown) -> {
-            // in the order of the table - files hidden by the filter can't be selected
-            final int[] indices = inside.stream().mapToInt(mediaTable.getItems()::indexOf).filter(index -> index >= 0)
-                    .sorted().toArray();
-            final MultipleSelectionModel<MediaFile> selection = mediaTable.getSelectionModel();
-            if (!shiftDown) {
-                selection.clearSelection();
-            }
-            // all at once: one change for the listeners - not a refresh and a pan to a single file per file
-            if (indices.length > 0) {
-                selection.selectIndices(indices[0], Arrays.copyOfRange(indices, 1, indices.length));
-                // the list shows the first of them
-                mediaTable.scrollTo(indices[0]);
-            }
-        });
+        mapPane.setOnAreaSelected((inside, shiftDown) -> selectInTable(inside, shiftDown));
         // drag the selected files onto the map
         mediaTable.setOnDragDetected(event -> {
             final List<MediaFile> selected = selectedFiles();

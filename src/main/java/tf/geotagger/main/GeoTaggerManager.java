@@ -92,6 +92,7 @@ public class GeoTaggerManager extends Application {
         myStage.setAlwaysOnTop(true);
         myStage.setAlwaysOnTop(false);
 
+        myGeoTagger.setHostServices(getHostServices());
         myGeoTagger.lateInitialize(myStage);
     }
 
