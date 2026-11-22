@@ -48,6 +48,8 @@ public final class ClipboardText {
     private static final Map<Field, String> LABELS = labels();
     // two numbers with a dot as decimal separator, separated by a comma - e.g. "45.535, 9.233" from Google Maps
     private static final Pattern DOT_DECIMALS = Pattern.compile("(-?\\d+(?:\\.\\d+)?)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)");
+    // one number with a decimal comma, e.g. "46,5" from the edit dialog - not a pair (final review of plan 9)
+    private static final Pattern ONE_DECIMAL_COMMA = Pattern.compile("-?\\d+,\\d+");
 
     private ClipboardText() {
     }
@@ -140,7 +142,9 @@ public final class ClipboardText {
     private static Optional<Map<Field, Object>> plainCoordinates(String text) {
         final String[] parts;
         final Matcher dots = DOT_DECIMALS.matcher(text);
-        if (text.contains(";")) {
+        if (ONE_DECIMAL_COMMA.matcher(text).matches()) {
+            return Optional.empty();
+        } else if (text.contains(";")) {
             parts = text.split(";");
         } else if (dots.matches()) {
             parts = new String[] {dots.group(1), dots.group(2)};

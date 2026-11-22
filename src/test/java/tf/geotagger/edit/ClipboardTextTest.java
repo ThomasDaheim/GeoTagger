@@ -131,7 +131,8 @@ class ClipboardTextTest {
 
     @Test
     void otherTextGivesNothing() {
-        for (String text : List.of("Hallo", "", "91, 10", "45.5", "1, 2, 3")) {
+        // final review of plan 9: a single number with decimal comma isn't a pair - "46,5" isn't 46 / 5 in France
+        for (String text : List.of("Hallo", "", "91, 10", "45.5", "1, 2, 3", "46,5", "48,137", "-33,5")) {
             assertEquals(Optional.empty(), ClipboardText.parse(text), text);
         }
     }

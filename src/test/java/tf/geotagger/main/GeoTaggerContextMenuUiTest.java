@@ -210,11 +210,34 @@ class GeoTaggerContextMenuUiTest {
         setClipboard("");
 
         fire(robot, item(robot, "a.jpg", "copyImageDataItem"));
-        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> clipboard() != null && clipboard().startsWith("GeoTagger"));
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> clipboard() != null && clipboard().contains("GPS:GPSLatitude"));
 
         final String text = clipboard();
+        assertTrue(text.startsWith("GeoTagger"), text);
         assertTrue(text.contains("City: Meran"), text);
-        assertTrue(text.contains("GPS:GPSLatitude"), text);
+    }
+
+    @Test
+    void copyImageDataDoesNotOverwriteANewerClipboard(FxRobot robot) throws Exception {
+        // final review of plan 9: the tags come later - something the user copied meanwhile stays; the block is there
+        // right away, a paste right after the copy doesn't take the old clipboard
+        loadThreeImages(robot);
+        setClipboard("");
+        final MenuItem copy = item(robot, "a.jpg", "copyImageDataItem");
+
+        final String right = WaitForAsyncUtils.waitFor(WaitForAsyncUtils.asyncFx(() -> {
+            copy.fire();
+            final String afterCopy = Clipboard.getSystemClipboard().getString();
+            final ClipboardContent content = new ClipboardContent();
+            content.putString("45.0, 9.0");
+            Clipboard.getSystemClipboard().setContent(content);
+            return afterCopy;
+        }));
+        controller.clipboardReaderIdle().get(10, TimeUnit.SECONDS);
+        WaitForAsyncUtils.waitForFxEvents();
+
+        assertTrue(right != null && right.startsWith("GeoTagger"), right);
+        assertEquals("45.0, 9.0", clipboard());
     }
 
     @Test
@@ -239,7 +262,7 @@ class GeoTaggerContextMenuUiTest {
         loadThreeImages(robot);
         setClipboard("");
         fire(robot, item(robot, "a.jpg", "copyImageDataItem"));
-        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> clipboard() != null && clipboard().startsWith("GeoTagger"));
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> clipboard() != null && clipboard().contains("GPS:GPSLatitude"));
         selectOnly(robot, "b.jpg");
 
         fire(robot, item(robot, "b.jpg", "pasteDataItem"));

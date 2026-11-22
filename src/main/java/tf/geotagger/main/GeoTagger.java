@@ -52,6 +52,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -646,14 +647,24 @@ public class GeoTagger implements Initializable {
         }
     }
 
+    /**
+     * @return completes once the reads of "Copy image data" requested so far are done - for UI tests
+     */
+    Future<?> clipboardReaderIdle() {
+        return clipboardReader.submit(() -> { });
+    }
+
     // the block with the current values right away, the tags of the saved file read in the background
     private void copyImageData(MediaFile file) {
+        // the block at once: a paste right after the copy mustn't take the old clipboard (final review of plan 9)
+        final String block = ClipboardText.imageData(file, Map.of());
+        putOnClipboard(block);
         final ExifTool tool = exifTool;
         if (tool == null) {
-            putOnClipboard(ClipboardText.imageData(file, Map.of()));
             showStatus("Image data of " + displayName(file) + " copied (without ExifTool tags)");
             return;
         }
+        showStatus("Image data of " + displayName(file) + " copied");
         clipboardReader.submit(() -> {
             Map<String, String> tags;
             try {
@@ -664,8 +675,10 @@ public class GeoTagger implements Initializable {
             }
             final Map<String, String> read = tags;
             Platform.runLater(() -> {
-                putOnClipboard(ClipboardText.imageData(file, read));
-                showStatus("Image data of " + displayName(file) + " copied");
+                // something the user copied meanwhile stays
+                if (block.equals(Clipboard.getSystemClipboard().getString())) {
+                    putOnClipboard(ClipboardText.imageData(file, read));
+                }
             });
         });
     }
