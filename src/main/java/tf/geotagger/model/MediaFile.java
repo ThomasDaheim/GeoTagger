@@ -65,6 +65,13 @@ public final class MediaFile {
         return original.captureTime();
     }
 
+    /**
+     * @return camera, exposure and image data as last read from disk - they have no pending changes (plan 10)
+     */
+    public PhotoInfo info() {
+        return original.info();
+    }
+
     public Object value(Field field) {
         return pending.containsKey(field) ? pending.get(field) : original.values().get(field);
     }

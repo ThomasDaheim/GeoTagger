@@ -50,6 +50,7 @@ import java.util.function.Supplier;
 import tf.exiftool.ExifTool;
 import tf.geotagger.model.Field;
 import tf.geotagger.model.MediaFile;
+import tf.geotagger.model.PhotoInfo;
 import tf.geotagger.model.Snapshot;
 
 /**
@@ -236,10 +237,17 @@ public class MetadataReader {
             final Map<String, Object> entry = entries.getOrDefault(key(file), Map.of());
             final Map<Field, Object> values = new EnumMap<>(Field.class);
             values.putAll(MetadataParser.values(entry));
+            PhotoInfo info = MetadataParser.photoInfo(entry);
             if (profile == FormatProfile.SIDECAR) {
-                values.putAll(MetadataParser.values(sidecarEntries.getOrDefault(key(FormatProfile.sidecarFor(file)), Map.of())));
+                final Map<String, Object> sidecar = sidecarEntries.getOrDefault(key(FormatProfile.sidecarFor(file)), Map.of());
+                values.putAll(MetadataParser.values(sidecar));
+                // plan 10: the camera data are those of the file, a rating in the .xmp wins
+                final Integer rating = MetadataParser.photoInfo(sidecar).rating();
+                if (rating != null) {
+                    info = info.withRating(rating);
+                }
             }
-            final Snapshot snapshot = new Snapshot(MetadataParser.captureTime(entry), lastModified(file), values);
+            final Snapshot snapshot = new Snapshot(MetadataParser.captureTime(entry), lastModified(file), values, info);
             files.add(new MediaFile(file, profile.mediaType(), snapshot));
         }
         return files;

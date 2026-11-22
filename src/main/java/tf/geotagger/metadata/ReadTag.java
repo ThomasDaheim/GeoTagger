@@ -55,7 +55,29 @@ enum ReadTag {
     EXIF_DATE_TIME_ORIGINAL("ExifIFD:DateTimeOriginal"),
     EXIF_OFFSET_TIME_ORIGINAL("ExifIFD:OffsetTimeOriginal"),
     XMP_DATE_TIME_ORIGINAL("XMP-exif:DateTimeOriginal"),
-    QUICKTIME_CREATE_DATE("QuickTime:CreateDate");
+    QUICKTIME_CREATE_DATE("QuickTime:CreateDate"),
+
+    // plan 10: camera, exposure and image data - only read; all of them come with -fast2 (checked on CR2, MOV and
+    // Pixel JPG). Not Composite:LensID: without -fast2 it is a number with -n
+    IFD0_MAKE("IFD0:Make"),
+    KEYS_MAKE("Keys:Make"),
+    USERDATA_MAKE("UserData:Make"),
+    IFD0_MODEL("IFD0:Model"),
+    KEYS_MODEL("Keys:Model"),
+    USERDATA_MODEL("UserData:Model"),
+    EXIF_LENS_MODEL("ExifIFD:LensModel"),
+    XMP_LENS_MODEL("XMP-exifEX:LensModel"),
+    EXIF_F_NUMBER("ExifIFD:FNumber"),
+    EXIF_EXPOSURE_TIME("ExifIFD:ExposureTime"),
+    EXIF_ISO("ExifIFD:ISO"),
+    EXIF_FOCAL_LENGTH("ExifIFD:FocalLength"),
+    EXIF_FOCAL_LENGTH_35("ExifIFD:FocalLengthIn35mmFormat"),
+    COMPOSITE_FOCAL_LENGTH_35("Composite:FocalLength35efl"),
+    COMPOSITE_SCALE_FACTOR_35("Composite:ScaleFactor35efl"),
+    COMPOSITE_IMAGE_SIZE("Composite:ImageSize"),
+    XMP_RATING("XMP-xmp:Rating"),
+    IFD0_RATING("IFD0:Rating"),
+    SYSTEM_FILE_SIZE("System:FileSize");
 
     /** not a tag - ExifTool adds the file name to every JSON entry */
     static final String SOURCE_FILE = "SourceFile";

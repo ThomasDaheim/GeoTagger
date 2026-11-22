@@ -37,10 +37,12 @@ import java.util.Objects;
  * @param captureTime may be null if the file has no capture time
  * @param lastModified modification time of the file when it was read - used to detect changes from outside
  * @param values field values found in the file - copied, without null values
+ * @param info camera, exposure and image data - only read, null means PhotoInfo.NONE (plan 10)
  */
-public record Snapshot(CaptureTime captureTime, FileTime lastModified, Map<Field, Object> values) {
+public record Snapshot(CaptureTime captureTime, FileTime lastModified, Map<Field, Object> values, PhotoInfo info) {
     public Snapshot {
         Objects.requireNonNull(lastModified);
+        info = info == null ? PhotoInfo.NONE : info;
         final EnumMap<Field, Object> copy = new EnumMap<>(Field.class);
         values.forEach((field, value) -> {
             if (value != null) {
@@ -48,5 +50,16 @@ public record Snapshot(CaptureTime captureTime, FileTime lastModified, Map<Field
             }
         });
         values = Collections.unmodifiableMap(copy);
+    }
+
+    /**
+     * Values without camera data.
+     *
+     * @param captureTime may be null if the file has no capture time
+     * @param lastModified modification time of the file when it was read
+     * @param values field values found in the file
+     */
+    public Snapshot(CaptureTime captureTime, FileTime lastModified, Map<Field, Object> values) {
+        this(captureTime, lastModified, values, PhotoInfo.NONE);
     }
 }

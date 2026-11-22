@@ -44,8 +44,10 @@ import tf.geotagger.model.CaptureTime;
 import tf.geotagger.model.Field;
 import tf.geotagger.model.MediaFile;
 import tf.geotagger.model.MediaType;
+import tf.geotagger.model.PhotoInfo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -218,5 +220,64 @@ class MetadataReaderTest {
         assertEquals(MediaType.VIDEO, media.mediaType());
         assertEquals("Rom", media.text(Field.CITY));
         assertEquals(41.9, media.latitude(), 1e-6);
+    }
+
+    @Test
+    void readsCameraData() throws IOException {
+        final Path file = TestFiles.image(dir, "kamera.jpg");
+        exifTool.execute(List.of("-overwrite_original", "-IFD0:Make=Canon", "-IFD0:Model=Canon EOS 70D",
+                "-ExifIFD:FNumber#=7.1", "-ExifIFD:ExposureTime#=0.0003125", "-ExifIFD:ISO#=1600",
+                "-ExifIFD:FocalLength#=50", "-XMP-xmp:Rating=4", file.toString()));
+
+        final PhotoInfo info = reader.read(List.of(file)).get(0).info();
+
+        assertEquals("Canon", info.make());
+        assertEquals("Canon EOS 70D", info.model());
+        assertEquals(7.1, info.aperture(), 1e-9);
+        assertEquals(0.0003125, info.exposureTime(), 1e-9);
+        assertEquals(1600, info.iso());
+        assertEquals(50.0, info.focalLength(), 1e-9);
+        assertEquals(4, info.rating());
+        assertEquals(Files.size(file), info.fileSize());
+        assertNotNull(info.width());
+        assertNotNull(info.height());
+    }
+
+    @Test
+    void sidecarRatingWins() throws IOException {
+        // plan 10: the camera data come from the file itself, the rating from the .xmp
+        final Path video = Files.write(dir.resolve("clip.avi"), new byte[] {1, 2, 3, 4});
+        exifTool.execute(List.of("-XMP-xmp:Rating=5", "-o", dir.resolve("clip.xmp").toString()));
+
+        assertEquals(5, reader.read(List.of(video)).get(0).info().rating());
+    }
+
+    @Test
+    void readsTheCameraDataOfTheSamples() {
+        final Path cr2 = Path.of("src/test/resources/samples/IMG_6046.CR2");
+        final Path mov = Path.of("src/test/resources/samples/MVI_5881.MOV");
+        Assumptions.assumeTrue(Files.isRegularFile(cr2) && Files.isRegularFile(mov), "private sample files are not in the repo");
+
+        final List<MediaFile> media = reader.read(List.of(cr2, mov));
+
+        final PhotoInfo photo = media.get(0).info();
+        assertEquals("Canon", photo.make());
+        assertEquals("Canon EOS 70D", photo.model());
+        assertEquals("TAMRON 18-400mm F/3.5-6.3 Di II VC HLD B028", photo.lens());
+        assertEquals(7.1, photo.aperture(), 1e-9);
+        assertEquals(0.0003125, photo.exposureTime(), 1e-9);
+        assertEquals(3200, photo.iso());
+        assertEquals(400.0, photo.focalLength(), 1e-9);
+        assertEquals(630.7, photo.focalLength35(), 0.5);
+        assertEquals(5472, photo.width());
+        assertEquals(3648, photo.height());
+        final PhotoInfo video = media.get(1).info();
+        assertEquals("Canon EOS 70D", video.model());
+        assertNull(video.aperture());
+        assertNull(video.exposureTime());
+        assertNull(video.iso());
+        assertEquals(37.0, video.focalLength(), 1e-9);
+        assertEquals(1920, video.width());
+        assertEquals(1080, video.height());
     }
 }

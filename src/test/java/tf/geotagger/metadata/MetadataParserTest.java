@@ -32,6 +32,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import tf.geotagger.model.CaptureTime;
 import tf.geotagger.model.Field;
+import tf.geotagger.model.PhotoInfo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -121,5 +122,61 @@ class MetadataParserTest {
     void invalidCaptureTimeIsNull() {
         assertNull(MetadataParser.captureTime(entry("QuickTime:CreateDate", "0000:00:00 00:00:00")));
         assertNull(MetadataParser.captureTime(entry()));
+    }
+
+    @Test
+    void photoInfoFromExifTags() {
+        // plan 10: read with -fast2 like the other tags - the values of the EOS 70D sample
+        final PhotoInfo info = MetadataParser.photoInfo(entry(
+                "IFD0:Make", "Canon", "IFD0:Model", "Canon EOS 70D",
+                "ExifIFD:LensModel", "TAMRON 18-400mm F/3.5-6.3 Di II VC HLD B028",
+                "ExifIFD:FNumber", 7.1, "ExifIFD:ExposureTime", 0.0003125, "ExifIFD:ISO", 3200,
+                "ExifIFD:FocalLength", 400, "Composite:FocalLength35efl", 630.73, "Composite:ScaleFactor35efl", 1.577,
+                "Composite:ImageSize", "5472 3648", "XMP-xmp:Rating", 3, "System:FileSize", 27257347));
+
+        assertEquals(new PhotoInfo("Canon", "Canon EOS 70D", "TAMRON 18-400mm F/3.5-6.3 Di II VC HLD B028", 7.1,
+                0.0003125, 3200, 400.0, 630.73, 5472, 3648, 3, 27257347L), info);
+    }
+
+    @Test
+    void videoMakeAndModelFromKeys() {
+        final PhotoInfo info = MetadataParser.photoInfo(entry("Keys:Make", "Apple", "Keys:Model", "iPhone 15"));
+        assertEquals("Apple", info.make());
+        assertEquals("iPhone 15", info.model());
+    }
+
+    @Test
+    void placeholderExposureValuesAreEmpty() {
+        // plan 10: the Canon MOV has "undef" and ISO 0 - no "f/0" in the list
+        final PhotoInfo info = MetadataParser.photoInfo(entry(
+                "ExifIFD:FNumber", "undef", "ExifIFD:ExposureTime", "undef", "ExifIFD:ISO", 0, "ExifIFD:FocalLength", 0));
+        assertNull(info.aperture());
+        assertNull(info.exposureTime());
+        assertNull(info.iso());
+        assertNull(info.focalLength());
+    }
+
+    @Test
+    void focalLength35NeedsACropFactor() {
+        // without a known crop factor ExifTool's value is the real focal length
+        assertNull(MetadataParser.photoInfo(entry("ExifIFD:FocalLength", 400, "Composite:FocalLength35efl", 400)).focalLength35());
+        assertEquals(24.0, MetadataParser.photoInfo(entry("ExifIFD:FocalLengthIn35mmFormat", 24,
+                "Composite:FocalLength35efl", 23.9, "Composite:ScaleFactor35efl", 3.47)).focalLength35());
+    }
+
+    @Test
+    void imageSizeInBothForms() {
+        for (String size : new String[] {"1920 1080", "1920x1080"}) {
+            final PhotoInfo info = MetadataParser.photoInfo(entry("Composite:ImageSize", size));
+            assertEquals(1920, info.width(), size);
+            assertEquals(1080, info.height(), size);
+        }
+    }
+
+    @Test
+    void ratingIsKeptAsItIs() {
+        assertEquals(-1, MetadataParser.photoInfo(entry("IFD0:Rating", -1)).rating());
+        assertEquals(0, MetadataParser.photoInfo(entry("XMP-xmp:Rating", 0, "IFD0:Rating", 4)).rating());
+        assertEquals(PhotoInfo.NONE, MetadataParser.photoInfo(entry()));
     }
 }
