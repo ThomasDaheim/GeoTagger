@@ -154,6 +154,7 @@ import tf.geotagger.track.GpxCache;
 import tf.geotagger.track.GpxTrack;
 import tf.geotagger.track.TrackPoint;
 import tf.helper.doundo.DoUndoManager;
+import tf.helper.general.NodePreferencesStore;
 import tf.helper.javafx.ShowAlerts;
 import tf.helper.javafx.TableViewPreferences;
 import tf.helper.javafx.UsefulKeyCodes;
@@ -345,7 +346,7 @@ public class GeoTagger implements Initializable {
         rightSplit.setDividerPositions(rightDivider);
         final Double trackDivider = GeoTaggerPreferences.RECENT_TRACK_DIVIDER_POS.getAsType();
         trackSplit.setDividerPositions(trackDivider);
-        TableViewPreferences.loadTableViewPreferences(mediaTable, TABLE_PREFERENCES, GeoTaggerPreferences.store());
+        restoreColumns(mediaTable, InfoColumns.create(), GeoTaggerPreferences.store());
 
         // like GPXEditor - text fields handle ctrl+z themselves, the rest of the window gets undo / redo
         stage.getScene().addEventHandler(KeyEvent.KEY_PRESSED, event -> {
@@ -402,6 +403,30 @@ public class GeoTagger implements Initializable {
         closeExifTool();
         if (previewProvider != null) {
             previewProvider.clearCache();
+        }
+    }
+
+    /**
+     * Adds the camera, exposure, file and image columns (hidden until the user shows them) and restores the saved
+     * order, widths, visibility and sorting of all columns (plan 10). TableViewPreferences sets width and visibility
+     * by position: settings saved before plan 10 know only the columns of the FXML - they are loaded onto those first,
+     * and the new columns come after them.
+     *
+     * @param table the file list with the columns of the FXML
+     * @param infoColumns the columns to add
+     * @param store where the settings of the table are saved
+     */
+    // package private: UI tests check both kinds of saved settings
+    static void restoreColumns(TableView<MediaFile> table, List<TableColumn<MediaFile, MediaFile>> infoColumns,
+            NodePreferencesStore store) {
+        final String firstNewColumnKey = TABLE_PREFERENCES + "-ColumnOrder-" + table.getColumns().size();
+        final boolean settingsBeforePlan10 = store.get(firstNewColumnKey, "").isEmpty();
+        if (!settingsBeforePlan10) {
+            table.getColumns().addAll(infoColumns);
+        }
+        TableViewPreferences.loadTableViewPreferences(table, TABLE_PREFERENCES, store);
+        if (settingsBeforePlan10) {
+            table.getColumns().addAll(infoColumns);
         }
     }
 
