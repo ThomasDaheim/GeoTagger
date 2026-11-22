@@ -110,6 +110,7 @@ import javafx.stage.Stage;
 import tf.exiftool.ExifTool;
 import tf.exiftool.ExifToolException;
 import tf.geo.LatLon;
+import tf.geo.map.MapPopup;
 import tf.geo.service.GeoServiceException;
 import tf.geo.service.JdkFileDownload;
 import tf.geo.service.NearbyPlace;
@@ -289,6 +290,9 @@ public class GeoTagger implements Initializable {
     private MetadataReader reader;
     private MetadataWriter writer;
     private PreviewProvider previewProvider;
+    // links of the image info popup (plan 9)
+    private static final String COPY_LINK = "copy";
+    private static final String RADIUS_LINK = "radius-";
     // context menu of the file list (plan 9) - one for all rows, prepared for the file of the right click
     private final ContextMenu fileMenu = new ContextMenu();
     private final MenuItem copyCoordinatesItem = menuItem("copyCoordinatesItem", "Copy coordinates");
@@ -713,6 +717,38 @@ public class GeoTagger implements Initializable {
             // the list shows the first of them
             mediaTable.scrollTo(indices[0]);
         }
+    }
+
+    /**
+     * The image info popup of the map - like GeoSetter's: name, capture time, coordinates, altitude, place, and links
+     * to copy the image data and to select the files nearby (plan 9).
+     *
+     * @param file a file with coordinates
+     * @return the content of its popup
+     */
+    MapPopup imagePopup(MediaFile file) {
+        final List<MapPopup.Row> rows = new ArrayList<>();
+        addRow(rows, "Capture time", captureTime(file));
+        addRow(rows, "Coordinates", FieldText.formatCoordinates(file.latitude(), file.longitude()));
+        addRow(rows, "Altitude", FieldText.formatAltitude(file.altitude()));
+        final String city = joinNonBlank(" / ", file.text(Field.CITY), file.text(Field.SUBLOCATION));
+        addRow(rows, "Place", joinNonBlank(", ", city, file.text(Field.STATE), file.text(Field.COUNTRY)));
+        final List<MapPopup.Link> radii = NearbyFiles.RADII.stream()
+                .map(meters -> new MapPopup.Link(RADIUS_LINK + Math.round(meters), NearbyFiles.label(meters)))
+                .toList();
+        return new MapPopup(displayName(file), rows, List.of(
+                new MapPopup.LinkLine("", List.of(new MapPopup.Link(COPY_LINK, "Copy image data"))),
+                new MapPopup.LinkLine("Select nearby:", radii)));
+    }
+
+    private static void addRow(List<MapPopup.Row> rows, String label, String value) {
+        if (value != null && !value.isBlank()) {
+            rows.add(new MapPopup.Row(label, value));
+        }
+    }
+
+    private static String joinNonBlank(String separator, String... parts) {
+        return Arrays.stream(parts).filter(part -> part != null && !part.isBlank()).collect(Collectors.joining(separator));
     }
 
     private static void putOnClipboard(String text) {
@@ -1247,6 +1283,17 @@ public class GeoTagger implements Initializable {
         mapPane.setOnSetPosition((selected, position) -> setPosition(selected, position, "Set position"));
         // ctrl + drag on the map: the files in the rectangle - with shift added to the selection
         mapPane.setOnAreaSelected((inside, shiftDown) -> selectInTable(inside, shiftDown));
+        // plan 9: map menu and image info popup
+        mapPane.setOnZoomToAll(() -> mapPane.fitToFiles(List.copyOf(mediaTable.getItems())));
+        mapPane.setOnSelectNearby(this::selectNearby);
+        mapPane.setPopupContent(this::imagePopup);
+        mapPane.setOnPopupLink((file, link) -> {
+            if (COPY_LINK.equals(link)) {
+                copyImageData(file);
+            } else if (link.startsWith(RADIUS_LINK) && file.hasCoordinates()) {
+                selectNearby(new LatLon(file.latitude(), file.longitude()), Double.parseDouble(link.substring(RADIUS_LINK.length())));
+            }
+        });
         // drag the selected files onto the map
         mediaTable.setOnDragDetected(event -> {
             final List<MediaFile> selected = selectedFiles();

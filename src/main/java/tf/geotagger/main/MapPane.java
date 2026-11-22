@@ -33,11 +33,14 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.input.DataFormat;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -49,7 +52,9 @@ import tf.geo.map.LeafletMapView;
 import tf.geo.map.MapConfig;
 import tf.geo.map.MapListener;
 import tf.geo.map.MapMarker;
+import tf.geo.map.MapPopup;
 import tf.geo.map.TrackLine;
+import tf.geotagger.edit.NearbyFiles;
 import tf.geotagger.model.MediaFile;
 import tf.geotagger.track.GpxTrack;
 
@@ -72,6 +77,15 @@ public class MapPane extends StackPane {
     private final Map<String, MediaFile> filesById = new HashMap<>();
     private final ContextMenu contextMenu = new ContextMenu();
     private final MenuItem setPositionHere = new MenuItem();
+    // plan 9: zoom, image info and select nearby
+    private final MenuItem zoomToAllItem = menuItem("zoomToAllItem", "Zoom to all files");
+    private final MenuItem zoomToSelectedItem = menuItem("zoomToSelectedItem", "Zoom to selected files");
+    private final MenuItem showImageInfoItem = menuItem("showImageInfoItem", "Show image info");
+    private final Menu selectNearbyMenu = new Menu("Select nearby");
+    private Runnable onZoomToAll = () -> { };
+    private Function<MediaFile, MapPopup> popupContent = file -> new MapPopup(file.path().getFileName().toString(), List.of(), List.of());
+    private BiConsumer<MediaFile, String> onPopupLink = (file, link) -> { };
+    private BiConsumer<LatLon, Double> onSelectNearby = (position, meters) -> { };
     // position of the right click that opened the context menu
     private LatLon contextPosition;
     private BiConsumer<MediaFile, Boolean> onFileClicked = (file, shiftDown) -> { };
@@ -113,6 +127,14 @@ public class MapPane extends StackPane {
             }
 
             @Override
+            public void popupLinkClicked(String markerId, String linkId) {
+                final MediaFile file = filesById.get(markerId);
+                if (file != null) {
+                    onPopupLink.accept(file, linkId);
+                }
+            }
+
+            @Override
             public void areaSelected(LatLon southWest, LatLon northEast, boolean shiftDown) {
                 final List<MediaFile> inside = filesById.values().stream()
                         .filter(file -> MapMarkers.position(file).filter(position -> isInside(position, southWest, northEast)).isPresent())
@@ -143,7 +165,14 @@ public class MapPane extends StackPane {
                 && position.longitude() >= southWest.longitude() && position.longitude() <= northEast.longitude();
     }
 
-    // right click: "Set position of n files here" for the selection - the WebView's own menu is switched off
+    private static MenuItem menuItem(String id, String text) {
+        final MenuItem item = new MenuItem(text);
+        item.setId(id);
+        return item;
+    }
+
+    // right click: "Set position of n files here" for the selection, zoom, image info, select nearby (plan 9) - the
+    // WebView's own menu is switched off
     private void initContextMenu() {
         setPositionHere.setId("setPositionHere");
         setPositionHere.setOnAction(event -> {
@@ -152,20 +181,93 @@ public class MapPane extends StackPane {
                 onSetPosition.accept(files, contextPosition);
             }
         });
-        contextMenu.getItems().add(setPositionHere);
+        zoomToAllItem.setOnAction(event -> onZoomToAll.run());
+        zoomToSelectedItem.setOnAction(event -> fitToFiles(selection.get()));
+        showImageInfoItem.setOnAction(event -> {
+            final List<MediaFile> files = selection.get();
+            if (files.size() == 1 && files.get(0).hasCoordinates()) {
+                showPopup(files.get(0), popupContent.apply(files.get(0)));
+            }
+        });
+        selectNearbyMenu.setId("selectNearbyMapMenu");
+        for (double meters : NearbyFiles.RADII) {
+            final MenuItem item = menuItem("mapSelectNearby" + Math.round(meters), NearbyFiles.label(meters));
+            item.setOnAction(event -> {
+                if (contextPosition != null) {
+                    onSelectNearby.accept(contextPosition, meters);
+                }
+            });
+            selectNearbyMenu.getItems().add(item);
+        }
+        contextMenu.getItems().addAll(setPositionHere, new SeparatorMenuItem(), zoomToAllItem, zoomToSelectedItem,
+                showImageInfoItem, selectNearbyMenu);
         final WebView webView = mapView.getWebView();
         webView.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
             if (event.getButton() == MouseButton.SECONDARY) {
-                contextPosition = mapView.latLonAt(event.getX(), event.getY()).orElse(null);
-                final int count = selection.get().size();
-                setPositionHere.setText("Set position of " + count + (count == 1 ? " file" : " files") + " here");
-                setPositionHere.setDisable(count == 0 || contextPosition == null);
+                mapMenuFor(mapView.latLonAt(event.getX(), event.getY()).orElse(null));
                 contextMenu.show(webView, event.getScreenX(), event.getScreenY());
                 event.consume();
             } else {
                 contextMenu.hide();
             }
         });
+    }
+
+    /**
+     * The context menu of the map, prepared for a position - what a right click there opens.
+     *
+     * @param position position of the right click, null if the map can't tell
+     * @return the menu
+     */
+    // package private: UI tests fire its items without a right click
+    ContextMenu mapMenuFor(LatLon position) {
+        contextPosition = position;
+        final List<MediaFile> selected = selection.get();
+        final int count = selected.size();
+        setPositionHere.setText("Set position of " + count + (count == 1 ? " file" : " files") + " here");
+        setPositionHere.setDisable(count == 0 || position == null);
+        zoomToSelectedItem.setDisable(selected.stream().noneMatch(MediaFile::hasCoordinates));
+        showImageInfoItem.setDisable(count != 1 || !selected.get(0).hasCoordinates());
+        selectNearbyMenu.setDisable(position == null);
+        return contextMenu;
+    }
+
+    /**
+     * Opens a popup at the marker of a file - also while the marker is in a cluster.
+     *
+     * @param file a file with coordinates
+     * @param popup what the popup shows
+     */
+    void showPopup(MediaFile file, MapPopup popup) {
+        withMap(view -> view.showPopup(MapMarkers.id(file), popup));
+    }
+
+    /**
+     * @param handler "Zoom to all files" - the files of the list are the controller's
+     */
+    void setOnZoomToAll(Runnable handler) {
+        onZoomToAll = Objects.requireNonNull(handler);
+    }
+
+    /**
+     * @param content builds the image info popup of a file
+     */
+    void setPopupContent(Function<MediaFile, MapPopup> content) {
+        popupContent = Objects.requireNonNull(content);
+    }
+
+    /**
+     * @param handler called with the file of the popup and the id of the clicked link
+     */
+    void setOnPopupLink(BiConsumer<MediaFile, String> handler) {
+        onPopupLink = Objects.requireNonNull(handler);
+    }
+
+    /**
+     * @param handler "Select nearby" of the map menu - called with the position of the right click and the radius in m
+     */
+    void setOnSelectNearby(BiConsumer<LatLon, Double> handler) {
+        onSelectNearby = Objects.requireNonNull(handler);
     }
 
     // files dragged from the list get the position where they are dropped
