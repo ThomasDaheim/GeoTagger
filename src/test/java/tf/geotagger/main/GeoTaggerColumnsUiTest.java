@@ -160,4 +160,13 @@ class GeoTaggerColumnsUiTest {
         assertEquals(List.of("c.jpg", "a.jpg", "b.jpg"), namesSortedBy(robot, "isoColumn"));
         assertEquals(List.of("c.jpg", "b.jpg", "a.jpg"), namesSortedBy(robot, "exposureTimeColumn"));
     }
+
+    @Test
+    void unratedSortsWithTheEmptyCells(FxRobot robot) throws TimeoutException {
+        // final review of plan 10: rating 0 (written by Lightroom and Windows) shows nothing - it belongs to the empty
+        // cells at the start, not behind "Rejected"
+        loadImages(robot, List.of("-XMP-xmp:Rating=0"), List.of("-XMP-xmp:Rating=-1"), List.of(), List.of("-XMP-xmp:Rating=3"));
+
+        assertEquals(List.of("a.jpg", "c.jpg", "b.jpg", "d.jpg"), namesSortedBy(robot, "ratingColumn"));
+    }
 }

@@ -44,6 +44,12 @@ import tf.geotagger.model.PhotoInfo;
 final class InfoColumns {
     /**
      * One column: the text of its cells and the order when sorting by it - by value, empty cells first.
+     *
+     * @param id id of the column - also the key of its saved settings
+     * @param header text of the column header
+     * @param width preferred width in pixels
+     * @param text text of the cell of a file
+     * @param order order of the files when sorting by this column
      */
     private record Definition(String id, String header, double width, Function<MediaFile, String> text,
             Comparator<MediaFile> order) {
@@ -70,7 +76,7 @@ final class InfoColumns {
             new Definition("imageSizeColumn", "Image size", 100,
                     file -> InfoText.imageSize(file.info().width(), file.info().height()), by(InfoColumns::pixels)),
             new Definition("ratingColumn", "Rating", 70, file -> InfoText.rating(file.info().rating()),
-                    by(file -> file.info().rating())));
+                    by(InfoColumns::shownRating)));
 
     private InfoColumns() {
     }
@@ -87,6 +93,13 @@ final class InfoColumns {
     private static Long pixels(MediaFile file) {
         final PhotoInfo info = file.info();
         return info.width() == null || info.height() == null ? null : (long) info.width() * info.height();
+    }
+
+    // a rating with a text - 0 (not rated, written by Lightroom and Windows) sorts with the empty cells (final review
+    // of plan 10)
+    private static Integer shownRating(MediaFile file) {
+        final Integer rating = file.info().rating();
+        return InfoText.rating(rating).isEmpty() ? null : rating;
     }
 
     /**

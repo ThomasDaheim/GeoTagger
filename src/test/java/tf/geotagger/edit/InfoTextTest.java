@@ -45,6 +45,9 @@ class InfoTextTest {
         assertEquals("Google Pixel 11 Pro", InfoText.camera("Google", "Pixel 11 Pro"));
         assertEquals("Pixel 11 Pro", InfoText.camera(null, "Pixel 11 Pro"));
         assertEquals("Google", InfoText.camera("Google", null));
+        // final review of plan 10: the make is longer than the brand at the start of the model
+        assertEquals("NIKON D850", InfoText.camera("NIKON CORPORATION", "NIKON D850"));
+        assertEquals("PENTAX K-3 II", InfoText.camera("PENTAX RICOH IMAGING", "PENTAX K-3 II"));
     }
 
     @Test

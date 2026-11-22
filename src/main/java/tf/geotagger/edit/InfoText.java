@@ -48,13 +48,15 @@ public final class InfoText {
     /**
      * @param make maker of the camera
      * @param model model of the camera
-     * @return e.g. "Canon EOS 70D" (not "Canon Canon EOS 70D"), "Google Pixel 11 Pro"
+     * @return e.g. "Canon EOS 70D" (not "Canon Canon EOS 70D"), "NIKON D850" (make "NIKON CORPORATION"),
+     * "Google Pixel 11 Pro"
      */
     public static String camera(String make, String model) {
         if (model == null) {
             return make == null ? "" : make;
         }
-        if (make == null || model.toLowerCase(Locale.ROOT).startsWith(make.toLowerCase(Locale.ROOT))) {
+        // the brand is the first word of the make: "NIKON CORPORATION" + "NIKON D850" (final review of plan 10)
+        if (make == null || model.toLowerCase(Locale.ROOT).startsWith(make.strip().split("\\s+")[0].toLowerCase(Locale.ROOT))) {
             return model;
         }
         return make + " " + model;
