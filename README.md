@@ -17,6 +17,7 @@ Work in progress. Available so far:
 
 * open a folder (optionally with subfolders), recently used folders - the list fills while the metadata is read
 * file list with the values as columns - coordinates like GeoSetter (`N46°40'48.05"; E11°5'28.61"`), changed values in orange, columns can be hidden
+* optional columns, hidden at first: make, model, lens, aperture, exposure time, ISO, focal length (also for 35 mm), file size, file date, image size, rating - sorted by value
 * combinable filters like GeoSetter's filter menu: coordinates, place, altitude (with / without), status (changed / unchanged), file type (images / RAW / videos) - a click switches a group to its next value, the number of listed files is shown once ("4 of 1150 files"), "Reset" shows all, the filter is restored at the next start (except the status)
 * preview with navigation and "100 %" mode - RAW files and videos show their embedded preview
 * edit dialog (Ctrl+E, double click, "Edit..."): coordinates, altitude, place fields and time zone - also for several files at once, one undo step per dialog
@@ -26,7 +27,7 @@ Work in progress. Available so far:
 * context menu of the file list: copy coordinates (e.g. for Google Maps), copy image data (GeoTagger's values and all ExifTool tags), paste data to the selected files (coordinates and place, also plain coordinates like `45.535, 9.233`; one undo step), invert selection, select nearby (same position, < 10 m ... < 1000 m), show in Explorer, open with the default application
 * map (Leaflet via [GeoHelper](https://github.com/ThomasDaheim/GeoHelper)) with clustered markers - saved positions blue, changed ones orange, selected files red
   * coordinates of the mouse and of the map center like GPXEditor
-  * context menu: zoom to all / to the selected files, image info as popup (with "Copy image data" and "Select nearby"), select nearby the clicked position
+  * context menu: zoom to all / to the selected files, image info as popup (place, camera, exposure, with "Copy image data" and "Select nearby"), select nearby the clicked position
   * set positions by dragging files from the list onto the map, by "Set position of n files here" (right click) or by dragging a selected marker
   * clicking a marker selects its file, Ctrl + drag selects all files in the rectangle (with Shift: added to the selection)
 * track list: GPX files of the folder, check to load and show them on the map, "+ GPX" for files from elsewhere

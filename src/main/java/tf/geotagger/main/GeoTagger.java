@@ -123,6 +123,7 @@ import tf.geo.service.SrtmFormat;
 import tf.geotagger.edit.ChangeFieldsAction;
 import tf.geotagger.edit.ClipboardText;
 import tf.geotagger.edit.FieldText;
+import tf.geotagger.edit.InfoText;
 import tf.geotagger.edit.NearbyFiles;
 import tf.geotagger.enrich.AltitudeEnricher;
 import tf.geotagger.enrich.AltitudeRun;
@@ -145,6 +146,7 @@ import tf.geotagger.model.Field;
 import tf.geotagger.model.MediaFile;
 import tf.geotagger.model.FileFilter;
 import tf.geotagger.model.FilterGroup;
+import tf.geotagger.model.PhotoInfo;
 import tf.geotagger.preview.Preview;
 import tf.geotagger.preview.PreviewProvider;
 import tf.geotagger.sync.FileScope;
@@ -760,8 +762,8 @@ public class GeoTagger implements Initializable {
     }
 
     /**
-     * The image info popup of the map - like GeoSetter's: name, capture time, coordinates, altitude, place, and links
-     * to copy the image data and to select the files nearby (plan 9).
+     * The image info popup of the map - like GeoSetter's: name, capture time, coordinates, altitude, place (plan 9),
+     * camera, lens, exposure, focal length (plan 10), and links to copy the image data and to select the files nearby.
      *
      * @param file a file with coordinates
      * @return the content of its popup
@@ -773,6 +775,12 @@ public class GeoTagger implements Initializable {
         addRow(rows, "Altitude", FieldText.formatAltitude(file.altitude()));
         final String city = joinNonBlank(" / ", file.text(Field.CITY), file.text(Field.SUBLOCATION));
         addRow(rows, "Place", joinNonBlank(", ", city, file.text(Field.STATE), file.text(Field.COUNTRY)));
+        // plan 10: camera and exposure
+        final PhotoInfo info = file.info();
+        addRow(rows, "Camera", InfoText.camera(info.make(), info.model()));
+        addRow(rows, "Lens", info.lens());
+        addRow(rows, "Exposure", InfoText.exposure(info));
+        addRow(rows, "Focal length", InfoText.focalLengths(info));
         final List<MapPopup.Link> radii = NearbyFiles.RADII.stream()
                 .map(meters -> new MapPopup.Link(RADIUS_LINK + Math.round(meters), NearbyFiles.label(meters)))
                 .toList();

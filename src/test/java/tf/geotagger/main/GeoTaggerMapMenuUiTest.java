@@ -218,6 +218,29 @@ class GeoTaggerMapMenuUiTest {
     }
 
     @Test
+    void popupShowsCameraAndExposure(FxRobot robot) throws TimeoutException {
+        // plan 10: camera and exposure below the place
+        final Path file = TestFiles.image(dir, "a.jpg");
+        try (ExifTool tool = new ExifTool(exifTool)) {
+            tool.execute(List.of("-overwrite_original", "-GPS:GPSLatitude#=46.5", "-GPS:GPSLatitudeRef#=N",
+                    "-GPS:GPSLongitude#=11.5", "-GPS:GPSLongitudeRef#=E", "-IFD0:Make=Canon", "-IFD0:Model=Canon EOS 70D",
+                    "-ExifIFD:FNumber#=7.1", "-ExifIFD:ExposureTime#=0.0003125", "-ExifIFD:ISO#=1600",
+                    "-ExifIFD:FocalLength#=50", file.toString()));
+        }
+        robot.interact(() -> controller.loadFolder(dir, false));
+        UiTestSupport.waitUntilIdle(controller);
+        UiTestSupport.waitUntilMapReady(controller);
+        selectOnly(robot, "a.jpg");
+
+        fire(robot, item(new LatLon(46.5, 11.5), "showImageInfoItem"));
+
+        final String text = popupText();
+        assertTrue(text.contains("Canon EOS 70D") && !text.contains("Canon Canon"), text);
+        assertTrue(text.contains("1/3200 s, f/7.1, ISO 1600"), text);
+        assertTrue(text.contains("50 mm"), text);
+    }
+
+    @Test
     void popupClosesForAFileWithoutCoordinates(FxRobot robot) throws IOException, TimeoutException {
         TestFiles.image(dir, "z.jpg");
         loadImages(robot, new double[] {46.5, 11.5});

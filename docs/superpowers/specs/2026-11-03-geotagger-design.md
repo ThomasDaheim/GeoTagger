@@ -76,6 +76,8 @@ Videos durchlaufen denselben Ablauf.
 
 Die konkrete Tag-Zuordnung je Format liegt gekapselt im Paket `metadata` und wird über Integrationstests abgesichert.
 
+**Nur gelesen (Plan 10):** Für die wählbaren Spalten und das Popup liest GeoTagger zusätzlich Hersteller und Modell (`IFD0`, bei Videos `Keys` bzw. `UserData`), Objektiv (`ExifIFD:LensModel`), Blende, Belichtungszeit, ISO, Brennweite und 35-mm-Brennweite (`ExifIFD`, sonst `Composite:FocalLength35efl` nur mit `Composite:ScaleFactor35efl`), Bildgröße (`Composite:ImageSize`), Bewertung (`XMP-xmp:Rating`, `IFD0:Rating`; bei Sidecar-Formaten aus der `.xmp`) und Dateigröße. Alle kommen mit `-fast2` an, das Laden bleibt so schnell. Platzhalter wie `undef` oder ISO 0 (Canon-MOV) gelten als fehlend. Diese Werte werden nie geschrieben.
+
 ### Schreibregeln
 
 - Metadaten werden **direkt in die Datei** geschrieben, wenn ExifTool das Format schreiben kann. Das gilt auch für RAW, HEIC, MOV und MP4.
@@ -148,6 +150,11 @@ Das Layout ist an GeoSetter angelehnt:
   - Filterleiste: je Gruppe ein Knopf, ein Klick schaltet weiter (z. B. beliebig → ohne → mit Koordinaten); ein Knopf, der filtert, ist hervorgehoben, z. B. „Without coordinates“. Rechts daneben steht eine einzige Zahl für das Ergebnis aller Gruppen, z. B. „4 of 1150 files“, ohne Filter „1150 files“ (Rückmeldung vom 21.11.2026: eine Zahl je Knopf passte bei zwei oder drei Gruppen nicht zur Liste). „Reset“ zeigt alles. Der Filter wird gemerkt und beim nächsten Start wiederhergestellt, außer dem Status: Nach dem Laden ist nichts geändert, ein gemerktes „Changed“ zeigte eine leere Liste (Abschluss-Review Plan 7). Eine bearbeitete Datei verlässt den Filter sofort (Entscheidung vom 05.11.2026).
   - Darunter die Dateiliste. Spalten: Name, Aufnahmezeit, Koordinaten (Grad/Min/Sek, z. B. `N46°40'48.05"; E11°5'28.61"`), Höhe, Ländercode, Land, Region, Ort, Sublocation, Zeitzone.
   - Spalten lassen sich über den Menüknopf im Tabellenkopf ausblenden. Geänderte, noch nicht gespeicherte Werte sind markiert (orange, fett).
+  - **Wählbare Spalten (Plan 10, Entscheidung vom 22.11.2026: eine ausgesuchte Liste, nicht jedes Tag):** Sie sind anfangs ausgeblendet und werden über denselben Menüknopf eingeblendet.
+    - Kamera & Objektiv: „Make“, „Model“, „Lens“;
+    - Belichtung: „Aperture“ (`f/7.1`), „Exposure time“ (`1/3200 s`, ab 0,3 s `0.3 s`), „ISO“, „Focal length“ (`400 mm`), „Focal length (35 mm)“ (aus EXIF oder über den Crop-Faktor, ohne bekannten Crop-Faktor leer);
+    - Datei & Bild: „File size“ (1024-basiert wie der Explorer, `26.0 MB`), „File date“ (Änderungsdatum), „Image size“ (`5472 × 3648`), „Rating“ (Sterne, −1 „Rejected“).
+    - Sortiert wird nach Wert, leere Zellen zuerst. Spalten-Einstellungen von vor Plan 10 bleiben erhalten; die neuen Spalten kommen dahinter.
   - Die Tabelle ist nicht editierbar. Die Auswahl kann mehrere Dateien umfassen.
   - **Kontextmenü (Plan 9, nach GeoSetter):** „Copy coordinates“ (z. B. `45.856203, 9.119572`, wie Google Maps es versteht), „Copy image data“, „Paste data to n files“, „Invert selection“, „Select nearby“ (gleiche Position, < 10 m … < 1000 m um die angeklickte Datei, unter den gelisteten Dateien; ersetzt die Auswahl), „Show in Explorer“, „Open with default application“.
     - „Copy image data“ kopiert oben einen Block „GeoTagger“ mit den aktuellen Werten (auch ungespeicherten) und darunter alle ExifTool-Tags der gespeicherten Datei (Entscheidung vom 22.11.2026: alle Tags).
@@ -157,7 +164,7 @@ Das Layout ist an GeoSetter angelehnt:
 - **Rechts oben:** die Reiter „Karte“ und „Bild-Info (ExifTool)“.
   - Die Karte zeigt oben links wie GPXEditor die Koordinaten unter der Maus und der Kartenmitte („Mouse: 48.42556 | 11.21704“, „Center: …“; Plan 9).
   - **Kontextmenü der Karte (Plan 9):** „Set position of n files here“, „Zoom to all files“, „Zoom to selected files“, „Show image info“ (nur bei genau einer ausgewählten Datei mit Koordinaten), „Select nearby“ um die Stelle des Rechtsklicks.
-  - **Bildinfo-Popup** wie GeoSetter (Entscheidung vom 22.11.2026): Name, Aufnahmezeit, Koordinaten, Höhe, Ort, dazu die Links „Copy image data“ und „Select nearby: Same position, < 10 m … < 1000 m“. Kamera- und Belichtungsdaten folgen mit Plan 10. Ein offenes Popup folgt der Auswahl: Eine ausgewählte Datei mit Koordinaten bekommt es, eine ohne schließt es; mehrere oder keine lassen es stehen (z. B. nach seinen Links). Ein vom Nutzer geschlossenes Popup bleibt zu.
+  - **Bildinfo-Popup** wie GeoSetter (Entscheidung vom 22.11.2026): Name, Aufnahmezeit, Koordinaten, Höhe, Ort, seit Plan 10 Kamera, Objektiv, Belichtung (`1/3200 s, f/7.1, ISO 3200`) und Brennweite (`400 mm (35 mm: 631 mm)`), dazu die Links „Copy image data“ und „Select nearby: Same position, < 10 m … < 1000 m“. Ein offenes Popup folgt der Auswahl: Eine ausgewählte Datei mit Koordinaten bekommt es, eine ohne schließt es; mehrere oder keine lassen es stehen (z. B. nach seinen Links). Ein vom Nutzer geschlossenes Popup bleibt zu.
 - **Rechts unten:** GPX-Sektion. Links die Track-Liste mit Häkchen zum Laden und Einblenden sowie „+ GPX“. Rechts die Punkte der ausgewählten Tracks: Nr., Zeit, Koordinaten, Distanz, Höhe. Ein ausgewählter Punkt zentriert die Karte.
 - **Statusleiste:** „n files (m with coordinates) - k selected“; die Anzahl ungespeicherter Dateien steht auf „Speichern (n)“.
 - **Schrift:** 11 px.
