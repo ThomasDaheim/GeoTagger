@@ -697,6 +697,8 @@ public class GeoTagger implements Initializable {
         final Map<MediaFile, Map<Field, Object>> changes = new LinkedHashMap<>();
         targets.forEach(file -> changes.put(file, values.get()));
         perform(new ChangeFieldsAction("Paste", changes));
+        // manual check of plan 9: the map shows where the files are now
+        mapPane.panTo(new LatLon((Double) values.get().get(Field.LATITUDE), (Double) values.get().get(Field.LONGITUDE)));
         showStatus("Data pasted to " + targets.size() + (targets.size() == 1 ? " file" : " files"));
     }
 
@@ -1262,6 +1264,7 @@ public class GeoTagger implements Initializable {
         if (selected.size() == 1 && panToSelection) {
             mapPane.panToFile(selected.get(0));
         }
+        mapPane.popupFollows(selected);
         updateStatus();
     }
 

@@ -258,6 +258,25 @@ class GeoTaggerContextMenuUiTest {
     }
 
     @Test
+    void pasteCentersTheMapOnThePastedPosition(FxRobot robot) throws TimeoutException {
+        // manual check of plan 9: after pasting, the map shows where the files are now
+        loadThreeImages(robot);
+        UiTestSupport.waitUntilMapReady(controller);
+        setClipboard("45.535, 9.233");
+        selectOnly(robot, "b.jpg", "c.png");
+
+        fire(robot, item(robot, "b.jpg", "pasteDataItem"));
+
+        assertEquals(45.535, ((Number) js("myMap.getCenter().lat")).doubleValue(), 0.05);
+        assertEquals(9.233, ((Number) js("myMap.getCenter().lng")).doubleValue(), 0.05);
+    }
+
+    private Object js(String script) {
+        return WaitForAsyncUtils.waitFor(WaitForAsyncUtils.asyncFx(
+                () -> controller.mapPane().mapView().getWebView().getEngine().executeScript(script)));
+    }
+
+    @Test
     void pasteOfImageDataSetsThePlace(FxRobot robot) throws TimeoutException {
         loadThreeImages(robot);
         setClipboard("");

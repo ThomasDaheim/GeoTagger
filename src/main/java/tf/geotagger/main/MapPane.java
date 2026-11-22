@@ -243,6 +243,24 @@ public class MapPane extends StackPane {
     }
 
     /**
+     * An open image info popup follows the selection: one selected file with coordinates gets it, one without closes
+     * it. Several or none leave it as it is - e.g. after its links selected the files nearby (manual check of plan 9).
+     *
+     * @param selected the selected files - call after their markers are shown
+     */
+    void popupFollows(List<MediaFile> selected) {
+        if (selected.size() != 1 || mapView == null || !mapView.isPopupOpen()) {
+            return;
+        }
+        final MediaFile file = selected.get(0);
+        if (file.hasCoordinates()) {
+            showPopup(file, popupContent.apply(file));
+        } else {
+            mapView.closePopup();
+        }
+    }
+
+    /**
      * @param handler "Zoom to all files" - the files of the list are the controller's
      */
     void setOnZoomToAll(Runnable handler) {

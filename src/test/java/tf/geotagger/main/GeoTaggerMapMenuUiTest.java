@@ -194,6 +194,53 @@ class GeoTaggerMapMenuUiTest {
         assertTrue(item(new LatLon(46.5, 11.5), "showImageInfoItem").isDisable());
     }
 
+    // the current popup - a closed one fades out and stays in the page for a moment
+    private String popupText() {
+        return (String) js("geoPopup.getContent().textContent");
+    }
+
+    @Test
+    void popupFollowsTheSelection(FxRobot robot) throws TimeoutException {
+        // manual check of plan 9: the open popup always shows the selected file - several selected (e.g. by its
+        // links) leave it as it is
+        loadImages(robot, new double[] {46.5, 11.5}, new double[] {46.6, 11.6});
+        selectOnly(robot, "a.jpg");
+        fire(robot, item(new LatLon(46.5, 11.5), "showImageInfoItem"));
+
+        selectOnly(robot, "b.jpg");
+        assertEquals(Boolean.TRUE, js("geoPopupOpen()"));
+        assertTrue(popupText().contains("b.jpg"), popupText());
+
+        robot.interact(() -> table(robot).getSelectionModel().select(fileNamed(robot, "a.jpg")));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(Boolean.TRUE, js("geoPopupOpen()"));
+        assertTrue(popupText().contains("b.jpg"), popupText());
+    }
+
+    @Test
+    void popupClosesForAFileWithoutCoordinates(FxRobot robot) throws IOException, TimeoutException {
+        TestFiles.image(dir, "z.jpg");
+        loadImages(robot, new double[] {46.5, 11.5});
+        selectOnly(robot, "a.jpg");
+        fire(robot, item(new LatLon(46.5, 11.5), "showImageInfoItem"));
+
+        selectOnly(robot, "z.jpg");
+
+        assertEquals(Boolean.FALSE, js("geoPopupOpen()"));
+    }
+
+    @Test
+    void closedPopupStaysClosed(FxRobot robot) throws TimeoutException {
+        loadImages(robot, new double[] {46.5, 11.5}, new double[] {46.6, 11.6});
+        selectOnly(robot, "a.jpg");
+        fire(robot, item(new LatLon(46.5, 11.5), "showImageInfoItem"));
+        js("myMap.closePopup()");
+
+        selectOnly(robot, "b.jpg");
+
+        assertEquals(Boolean.FALSE, js("geoPopupOpen()"));
+    }
+
     @Test
     void popupOpensForAClusteredFile(FxRobot robot) throws TimeoutException {
         // plan 9: the popup opens at the file's position, also while its marker is in a cluster
