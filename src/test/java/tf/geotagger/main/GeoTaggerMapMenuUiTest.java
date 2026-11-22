@@ -252,6 +252,52 @@ class GeoTaggerMapMenuUiTest {
         assertEquals(Boolean.FALSE, js("geoPopupOpen()"));
     }
 
+    // a click in the page like the user's - Leaflet handles it like a mouse click on that element
+    private void clickInMap(String elementScript) {
+        js(elementScript + ".click()");
+        WaitForAsyncUtils.waitForFxEvents();
+    }
+
+    @Test
+    void clickOnAMarkerMovesThePopup(FxRobot robot) throws TimeoutException {
+        // manual check of plan 10: the click on the marker selects its file - the popup goes with it
+        loadImages(robot, new double[] {46.5, 11.5}, new double[] {46.6, 11.6});
+        selectOnly(robot, "a.jpg");
+        fire(robot, item(new LatLon(46.5, 11.5), "showImageInfoItem"));
+        js("myMap.setView([46.55, 11.55], 10, {animate: false})");
+
+        final String id = MapMarkers.id(fileNamed(robot, "b.jpg")).replace("\\", "\\\\").replace("'", "\\'");
+        clickInMap("geoMarkers['" + id + "']._icon");
+
+        assertEquals(List.of("b.jpg"), selectedNames(robot));
+        assertEquals(Boolean.TRUE, js("geoPopupOpen()"));
+        assertTrue(popupText().contains("b.jpg"), popupText());
+    }
+
+    @Test
+    void clickOnAClusterKeepsThePopup(FxRobot robot) throws TimeoutException {
+        // manual check of plan 10: opening a cluster to get to a file doesn't close the popup
+        loadImages(robot, new double[] {46.5, 11.5}, new double[] {46.6, 11.6}, new double[] {46.6 + 5 * METER, 11.6});
+        selectOnly(robot, "a.jpg");
+        fire(robot, item(new LatLon(46.5, 11.5), "showImageInfoItem"));
+        js("myMap.setView([46.55, 11.55], 10, {animate: false})");
+
+        clickInMap("document.querySelector('.marker-cluster')");
+
+        assertEquals(Boolean.TRUE, js("geoPopupOpen()"));
+    }
+
+    @Test
+    void clickOnTheEmptyMapClosesThePopup(FxRobot robot) throws TimeoutException {
+        loadImages(robot, new double[] {46.5, 11.5});
+        selectOnly(robot, "a.jpg");
+        fire(robot, item(new LatLon(46.5, 11.5), "showImageInfoItem"));
+
+        clickInMap("myMap.getContainer()");
+
+        assertEquals(Boolean.FALSE, js("geoPopupOpen()"));
+    }
+
     @Test
     void closedPopupStaysClosed(FxRobot robot) throws TimeoutException {
         loadImages(robot, new double[] {46.5, 11.5}, new double[] {46.6, 11.6});
