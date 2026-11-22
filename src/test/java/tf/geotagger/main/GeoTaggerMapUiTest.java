@@ -143,6 +143,19 @@ class GeoTaggerMapUiTest {
     }
 
     @Test
+    void coordinatesAreShown(FxRobot robot) throws TimeoutException {
+        // plan 9: like GPXEditor - the user can find a position given as coordinates
+        UiTestSupport.waitUntilMapReady(controller);
+
+        js(robot, "myMap.setView([45.5, 9.2], 12, {animate: false})");
+        js(robot, "myMap.fire('mousemove', {latlng: L.latLng(45.535, 9.233)})");
+
+        final String text = (String) js(robot, "geoCoordinatesText()");
+        assertTrue(text.contains("Center: 45.50000 | 9.20000"), text);
+        assertTrue(text.contains("Mouse: 45.53500 | 9.23300"), text);
+    }
+
+    @Test
     void loadingShowsAllFilesOnTheMap(FxRobot robot) throws TimeoutException {
         // user feedback: USA_2024 with some photos from Munich - the automatic selection of the first file moved the map
         final Path munich = TestFiles.image(dir, "a.jpg");

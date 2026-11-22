@@ -23,7 +23,10 @@ Work in progress. Available so far:
   * coordinates as decimal degrees (`46.5`, `46,5`) or degrees with hemisphere (`48° 08′ 14″ N`, `11° 34′ 32″ O`)
 * undo / redo (Ctrl+Z / Ctrl+Y), save (Ctrl+S), open folder (Ctrl+O)
 * map and image info as tabs - image info shows all tags of the selected file as ExifTool reports them
+* context menu of the file list: copy coordinates (e.g. for Google Maps), copy image data (GeoTagger's values and all ExifTool tags), paste data to the selected files (coordinates and place, also plain coordinates like `45.535, 9.233`; one undo step), invert selection, select nearby (same position, < 10 m ... < 1000 m), show in Explorer, open with the default application
 * map (Leaflet via [GeoHelper](https://github.com/ThomasDaheim/GeoHelper)) with clustered markers - saved positions blue, changed ones orange, selected files red
+  * coordinates of the mouse and of the map center like GPXEditor
+  * context menu: zoom to all / to the selected files, image info as popup (with "Copy image data" and "Select nearby"), select nearby the clicked position
   * set positions by dragging files from the list onto the map, by "Set position of n files here" (right click) or by dragging a selected marker
   * clicking a marker selects its file, Ctrl + drag selects all files in the rectangle (with Shift: added to the selection)
 * track list: GPX files of the folder, check to load and show them on the map, "+ GPX" for files from elsewhere

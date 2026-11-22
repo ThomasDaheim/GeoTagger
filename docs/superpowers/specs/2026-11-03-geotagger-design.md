@@ -149,9 +149,15 @@ Das Layout ist an GeoSetter angelehnt:
   - Darunter die Dateiliste. Spalten: Name, Aufnahmezeit, Koordinaten (Grad/Min/Sek, z. B. `N46°40'48.05"; E11°5'28.61"`), Höhe, Ländercode, Land, Region, Ort, Sublocation, Zeitzone.
   - Spalten lassen sich über den Menüknopf im Tabellenkopf ausblenden. Geänderte, noch nicht gespeicherte Werte sind markiert (orange, fett).
   - Die Tabelle ist nicht editierbar. Die Auswahl kann mehrere Dateien umfassen.
+  - **Kontextmenü (Plan 9, nach GeoSetter):** „Copy coordinates“ (z. B. `45.856203, 9.119572`, wie Google Maps es versteht), „Copy image data“, „Paste data to n files“, „Invert selection“, „Select nearby“ (gleiche Position, < 10 m … < 1000 m um die angeklickte Datei, unter den gelisteten Dateien; ersetzt die Auswahl), „Show in Explorer“, „Open with default application“.
+    - „Copy image data“ kopiert oben einen Block „GeoTagger“ mit den aktuellen Werten (auch ungespeicherten) und darunter alle ExifTool-Tags der gespeicherten Datei (Entscheidung vom 22.11.2026: alle Tags).
+    - „Paste“ übernimmt aus dem Block Koordinaten, Höhe, Ländercode, Land, Region, Ort und Sublocation (leere Werte löschen das Feld), sonst reine Koordinaten (`45.535, 9.233`, `45,535 9,233`, Grad wie in der Liste). Die Zeitzone wird nicht übernommen: Sie gehört zur Kamera. Ohne Koordinaten im Text wird nichts übernommen; `45,535, 9,233` ist mehrdeutig und wird abgelehnt. Ein Undo-Schritt.
 - **Bearbeiten:** Dialog über Strg+E, Doppelklick oder „Edit…“ für die Auswahl. Bei Mehrfachauswahl zeigen unterschiedliche Werte „(different)“. Ungültige Eingaben sind rot und sperren OK. OK ist ein Undo-Schritt, Esc bricht ab.
 - **Links unten:** große Vorschau mit den Knöpfen Erstes, Zurück, Weiter, Letztes, Einpassen und 100 %.
 - **Rechts oben:** die Reiter „Karte“ und „Bild-Info (ExifTool)“.
+  - Die Karte zeigt oben links wie GPXEditor die Koordinaten unter der Maus und der Kartenmitte („Mouse: 48.42556 | 11.21704“, „Center: …“; Plan 9).
+  - **Kontextmenü der Karte (Plan 9):** „Set position of n files here“, „Zoom to all files“, „Zoom to selected files“, „Show image info“ (nur bei genau einer ausgewählten Datei mit Koordinaten), „Select nearby“ um die Stelle des Rechtsklicks.
+  - **Bildinfo-Popup** wie GeoSetter (Entscheidung vom 22.11.2026): Name, Aufnahmezeit, Koordinaten, Höhe, Ort, dazu die Links „Copy image data“ und „Select nearby: Same position, < 10 m … < 1000 m“. Kamera- und Belichtungsdaten folgen mit Plan 10.
 - **Rechts unten:** GPX-Sektion. Links die Track-Liste mit Häkchen zum Laden und Einblenden sowie „+ GPX“. Rechts die Punkte der ausgewählten Tracks: Nr., Zeit, Koordinaten, Distanz, Höhe. Ein ausgewählter Punkt zentriert die Karte.
 - **Statusleiste:** „n files (m with coordinates) - k selected“; die Anzahl ungespeicherter Dateien steht auf „Speichern (n)“.
 - **Schrift:** 11 px.
@@ -209,7 +215,7 @@ Nach dem Laden eines Ordners ist die Karte auf alle Dateien eingepasst. Die erst
    - ExifTool liest die benötigten Tags in Blöcken von etwa 100 Dateien.
    - Die Liste füllt sich schrittweise, ein Fortschritt wird angezeigt.
    - GPX-Dateien landen in der Track-Liste.
-2. **Bearbeiten:** Jede Aktion wird als Undo-Aktion ausgeführt und ändert nur `pending`.
+2. **Bearbeiten:** Jede Aktion wird als Undo-Aktion ausgeführt und ändert nur `pending` – auch das Übernehmen aus der Zwischenablage (Plan 9).
 3. **Anreichern**
    - Koordinaten werden auf ein Raster von 0,001° (etwa 100 m) gerundet und zusammengefasst; abgefragt wird die Zellmitte.
    - Pro Rasterzelle gibt es eine Anfrage, deren Ergebnis für die Sitzung im Speicher bleibt, getrennt je Dienst und Sprache. Fehlgeschlagene Zellen und leere Antworten werden nicht gespeichert (Plan 8: eine leere Antwort kann ein vorübergehender Aussetzer des Dienstes sein). Bricht ein Lauf ab, bekommen Zellen aus dem Speicher trotzdem ihren Ort.
