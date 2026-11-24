@@ -25,14 +25,17 @@
  */
 package tf.geotagger.main;
 
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeoutException;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.stage.Stage;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -159,6 +162,42 @@ class GeoTaggerColumnsUiTest {
 
         assertEquals(List.of("c.jpg", "a.jpg", "b.jpg"), namesSortedBy(robot, "isoColumn"));
         assertEquals(List.of("c.jpg", "b.jpg", "a.jpg"), namesSortedBy(robot, "exposureTimeColumn"));
+    }
+
+    @Test
+    void fileSizeSortsByValue(FxRobot robot) throws TimeoutException {
+        // plan 11: as text "21 KB" would come before "700 B" and "9 KB"
+        loadImages(robot, List.of("-XMP-dc:Description=" + "x".repeat(8_000)),
+                List.of("-XMP-dc:Description=" + "x".repeat(20_000)), List.of());
+
+        assertEquals(List.of("c.jpg", "a.jpg", "b.jpg"), namesSortedBy(robot, "fileSizeColumn"));
+    }
+
+    @Test
+    void imageSizeSortsByPixels(FxRobot robot) throws IOException, TimeoutException {
+        // plan 11: as text "100 × 10" would come before "20 × 20" and "9 × 9"
+        for (String[] image : new String[][] {{"a.jpg", "100", "10"}, {"b.jpg", "9", "9"}, {"c.jpg", "20", "20"}}) {
+            ImageIO.write(new BufferedImage(Integer.parseInt(image[1]), Integer.parseInt(image[2]), BufferedImage.TYPE_INT_RGB),
+                    "jpg", dir.resolve(image[0]).toFile());
+        }
+        robot.interact(() -> controller.loadFolder(dir, false));
+        UiTestSupport.waitUntilIdle(controller);
+
+        assertEquals(List.of("b.jpg", "c.jpg", "a.jpg"), namesSortedBy(robot, "imageSizeColumn"));
+    }
+
+    @Test
+    void cellsShowTheText(FxRobot robot) throws TimeoutException {
+        // plan 11: the cell factory itself, not only InfoColumns.text
+        loadImages(robot, List.of("-ExifIFD:ISO#=1600"));
+        robot.interact(() -> column(robot, "isoColumn").setVisible(true));
+        WaitForAsyncUtils.waitForFxEvents();
+
+        final List<String> texts = robot.lookup(".table-cell").queryAllAs(TableCell.class).stream()
+                .filter(cell -> cell.getTableColumn() != null && "isoColumn".equals(cell.getTableColumn().getId()))
+                .filter(cell -> cell.getIndex() == 0)
+                .map(TableCell::getText).toList();
+        assertEquals(List.of("1600"), texts);
     }
 
     @Test

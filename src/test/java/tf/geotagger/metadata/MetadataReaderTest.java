@@ -326,6 +326,18 @@ class MetadataReaderTest {
     }
 
     @Test
+    void sidecarCameraDataFillOnlyGaps() throws IOException {
+        // plan 11: also for sidecar formats the .xmp fills what the file doesn't have
+        final Path video = Files.write(dir.resolve("clip.avi"), new byte[] {1, 2, 3, 4});
+        xmp(dir.resolve("clip.xmp"), "-XMP-exifEX:LensModel=Lens X", "-XMP-xmp:Rating=3");
+
+        final PhotoInfo info = reader.read(List.of(video)).get(0).info();
+
+        assertEquals("Lens X", info.lens());
+        assertEquals(3, info.rating());
+    }
+
+    @Test
     void readsCameraData() throws IOException {
         final Path file = TestFiles.image(dir, "kamera.jpg");
         exifTool.execute(List.of("-overwrite_original", "-IFD0:Make=Canon", "-IFD0:Model=Canon EOS 70D",

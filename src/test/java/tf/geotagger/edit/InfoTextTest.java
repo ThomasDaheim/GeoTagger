@@ -58,6 +58,21 @@ class InfoTextTest {
     }
 
     @Test
+    void apertureBelowOneWithTwoDecimals() {
+        // plan 11: fast manual lenses - f/0.95 isn't f/1
+        assertEquals("f/0.95", InfoText.aperture(0.95));
+        assertEquals("f/0.9", InfoText.aperture(0.9));
+    }
+
+    @Test
+    void fileSizeSwitchesUnitAt1024() {
+        // plan 11: 1023.9 KB rounded is 1024 KB - that is 1.0 MB
+        assertEquals("1.0 MB", InfoText.fileSize(1_048_500L));
+        assertEquals("1023 KB", InfoText.fileSize(1_048_000L));
+        assertEquals("1.00 GB", InfoText.fileSize(1_073_700_000L));
+    }
+
+    @Test
     void exposureTimeAsFractionOrDecimal() {
         assertEquals("1/3200 s", InfoText.exposureTime(0.0003125));
         assertEquals("1/4 s", InfoText.exposureTime(0.25));

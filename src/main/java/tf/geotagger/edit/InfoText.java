@@ -67,7 +67,11 @@ public final class InfoText {
      * @return e.g. "f/7.1", "f/8"
      */
     public static String aperture(Double aperture) {
-        return aperture == null ? "" : "f/" + oneDecimal(aperture);
+        if (aperture == null) {
+            return "";
+        }
+        // fast manual lenses: f/0.95 isn't f/1 (plan 11)
+        return "f/" + (aperture < 1 ? withoutTrailingZeros(String.format(Locale.ROOT, "%.2f", aperture)) : oneDecimal(aperture));
     }
 
     /**
@@ -121,10 +125,15 @@ public final class InfoText {
         }
         if (bytes < KB) {
             return bytes + " B";
-        } else if (bytes < KB * KB) {
-            return Math.round(bytes / (double) KB) + " KB";
-        } else if (bytes < KB * KB * KB) {
-            return String.format(Locale.ROOT, "%.1f MB", bytes / (double) (KB * KB));
+        }
+        // the next unit once the rounded number reaches 1024 - not "1024 KB" (plan 11)
+        final long kilobytes = Math.round(bytes / (double) KB);
+        if (kilobytes < KB) {
+            return kilobytes + " KB";
+        }
+        final String megabytes = String.format(Locale.ROOT, "%.1f", bytes / (double) (KB * KB));
+        if (Double.parseDouble(megabytes) < KB) {
+            return megabytes + " MB";
         }
         return String.format(Locale.ROOT, "%.2f GB", bytes / (double) (KB * KB * KB));
     }
@@ -175,7 +184,11 @@ public final class InfoText {
 
     // one decimal, without ".0": 7.1 -> "7.1", 8 -> "8"
     private static String oneDecimal(double value) {
-        final String text = String.format(Locale.ROOT, "%.1f", value);
-        return text.endsWith(".0") ? text.substring(0, text.length() - 2) : text;
+        return withoutTrailingZeros(String.format(Locale.ROOT, "%.1f", value));
+    }
+
+    // "0.90" -> "0.9", "8.0" -> "8"
+    private static String withoutTrailingZeros(String number) {
+        return number.contains(".") ? number.replaceAll("0+$", "").replaceAll("\\.$", "") : number;
     }
 }
