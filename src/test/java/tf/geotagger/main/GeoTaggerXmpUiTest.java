@@ -29,6 +29,8 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
@@ -92,6 +94,13 @@ class GeoTaggerXmpUiTest {
         }
         robot.interact(() -> controller.loadFolder(dir, false));
         UiTestSupport.waitUntilIdle(controller);
+        // the lens run after loading shows its progress in the status line, too
+        try {
+            controller.lensRunIdle().get(60, TimeUnit.SECONDS);
+        } catch (InterruptedException | ExecutionException ex) {
+            throw new IllegalStateException(ex);
+        }
+        WaitForAsyncUtils.waitForFxEvents();
         final TableView<MediaFile> table = robot.lookup("#mediaTable").queryTableView();
         return table.getItems().get(0);
     }

@@ -290,6 +290,42 @@ class MetadataReaderTest {
     }
 
     @Test
+    void canonSampleLensFromTheMakerNotes() throws IOException {
+        // plan 11: a copy without the lens in EXIF - the maker notes still know it
+        final Path sample = Path.of("src/test/resources/samples/IMG_6046.CR2");
+        Assumptions.assumeTrue(Files.isRegularFile(sample), "private sample files are not in the repo");
+        final Path copy = Files.copy(sample, dir.resolve("copy.CR2"));
+        exifTool.execute(List.of("-overwrite_original", "-ExifIFD:LensModel=", copy.toString()));
+
+        final Map<Path, String> lenses = reader.makerLenses(List.of(copy), done -> {}, () -> false);
+
+        assertEquals(Map.of(copy, "TAMRON 18-400mm F/3.5-6.3 Di II VC HLD B028"), lenses);
+    }
+
+    @Test
+    void noLensNoEntry() {
+        final Path file = TestFiles.image(dir, "bild.jpg");
+        final List<Integer> progress = new ArrayList<>();
+
+        assertTrue(reader.makerLenses(List.of(file), progress::add, () -> false).isEmpty());
+        assertEquals(List.of(1), progress);
+    }
+
+    @Test
+    void lensRunStopsBetweenChunks() throws IOException {
+        // plan 11: another folder was opened - the rest of the old one isn't read anymore
+        final List<Path> files = new ArrayList<>();
+        for (int i = 0; i < MetadataReader.CHUNK_SIZE + 5; i++) {
+            files.add(TestFiles.image(dir, "img" + i + ".jpg"));
+        }
+        final List<Integer> progress = new ArrayList<>();
+
+        reader.makerLenses(files, progress::add, () -> !progress.isEmpty());
+
+        assertEquals(List.of(MetadataReader.CHUNK_SIZE), progress);
+    }
+
+    @Test
     void readsCameraData() throws IOException {
         final Path file = TestFiles.image(dir, "kamera.jpg");
         exifTool.execute(List.of("-overwrite_original", "-IFD0:Make=Canon", "-IFD0:Model=Canon EOS 70D",

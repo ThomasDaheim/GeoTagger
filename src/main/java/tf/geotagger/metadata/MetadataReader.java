@@ -45,6 +45,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
@@ -64,6 +65,8 @@ public class MetadataReader {
     // skips maker notes and trailers - none of the ReadTags is stored there; measured on 777 photos and videos of a
     // Canon EOS and a Pixel: 127 s without, 19.5 s with "-fast2", same values
     private static final List<String> READ_OPTIONS = List.of("-fast2");
+    // the lens as ExifTool knows it from all sources incl. the maker notes, e.g. for a Canon without EXIF lens (plan 11)
+    private static final String LENS_ID_TAG = "Composite:LensID";
 
     private final ExifTool exifTool;
     // null: only exifTool reads
@@ -112,6 +115,35 @@ public class MetadataReader {
             }
         }
         return zones;
+    }
+
+    /**
+     * Lens names from the maker notes - for files without a lens in EXIF or XMP (plan 11). Slow like makerZones(), it
+     * runs in the background after loading.
+     *
+     * @param files files without lens
+     * @param progress gets the number of files read so far after each chunk of CHUNK_SIZE files
+     * @param cancelled asked before each chunk - true stops reading, e.g. because another folder was opened
+     * @return lens name per file - files without one (or with "Unknown ...") are left out
+     */
+    public Map<Path, String> makerLenses(List<Path> files, IntConsumer progress, BooleanSupplier cancelled) {
+        final Map<Path, String> lenses = new LinkedHashMap<>();
+        int done = 0;
+        for (int start = 0; start < files.size() && !cancelled.getAsBoolean(); start += CHUNK_SIZE) {
+            final List<Path> chunk = files.subList(start, Math.min(start + CHUNK_SIZE, files.size()));
+            // without -n: with it, LensID is a number; without -fast2: the maker notes are needed here
+            final Map<Path, Map<String, Object>> entries = byPath(exifTool.readJson(chunk, List.of(LENS_ID_TAG), List.of(), false));
+            for (Path file : chunk) {
+                final Object value = entries.getOrDefault(key(file), Map.of()).get(LENS_ID_TAG);
+                final String lens = value == null ? "" : value.toString().trim();
+                if (!lens.isEmpty() && !lens.startsWith("Unknown")) {
+                    lenses.put(file, lens);
+                }
+            }
+            done += chunk.size();
+            progress.accept(done);
+        }
+        return lenses;
     }
 
     /**

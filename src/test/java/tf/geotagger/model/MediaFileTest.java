@@ -135,4 +135,36 @@ class MediaFileTest {
         assertFalse(snapshot.values().containsKey(Field.COUNTRY));
         assertThrows(UnsupportedOperationException.class, () -> snapshot.values().put(Field.STATE, "x"));
     }
+
+    private static PhotoInfo lens(String lens) {
+        return PhotoInfo.NONE.withGapsFrom(new PhotoInfo(null, null, lens, null, null, null, null, null, null, null, 3, null));
+    }
+
+    @Test
+    void setLensKeepsPendingChanges() {
+        // plan 11: the lens from the maker notes comes after loading - meanwhile the user may have changed something
+        final MediaFile media = file(values(Field.CITY, "Meran"));
+        media.set(Field.CITY, "Bozen");
+
+        media.setLens("Lens X");
+
+        assertEquals("Lens X", media.info().lens());
+        assertEquals("Bozen", media.text(Field.CITY));
+        assertTrue(media.isChanged());
+        assertEquals("Meran", media.original().values().get(Field.CITY));
+    }
+
+    @Test
+    void replaceOriginalKeepsTheLens() {
+        // read again after saving with -fast2: no lens from the maker notes - GeoTagger never writes the lens
+        final MediaFile media = file(values());
+        media.setLens("Lens X");
+
+        media.replaceOriginal(new Snapshot(null, FileTime.fromMillis(1), values(), lens(null)));
+
+        assertEquals("Lens X", media.info().lens());
+        assertEquals(3, media.info().rating());
+        media.replaceOriginal(new Snapshot(null, FileTime.fromMillis(2), values(), lens("Lens Y")));
+        assertEquals("Lens Y", media.info().lens());
+    }
 }

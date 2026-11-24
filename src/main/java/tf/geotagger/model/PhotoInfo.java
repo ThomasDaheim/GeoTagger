@@ -68,6 +68,15 @@ public record PhotoInfo(String make, String model, String lens, Double aperture,
     }
 
     /**
+     * @param newLens the lens to use instead, e.g. the one of the maker notes (plan 11)
+     * @return a copy with this lens
+     */
+    public PhotoInfo withLens(String newLens) {
+        return new PhotoInfo(make, model, newLens, aperture, exposureTime, iso, focalLength, focalLength35, width, height,
+                rating, fileSize);
+    }
+
+    /**
      * @param newRating the rating to use instead, e.g. the one of a sidecar file
      * @return a copy with this rating
      */

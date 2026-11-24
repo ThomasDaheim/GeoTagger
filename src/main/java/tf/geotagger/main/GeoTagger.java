@@ -287,7 +287,8 @@ public class GeoTagger implements Initializable {
     // GPX files the sync dialog read in this session - per file, read again when changed
     private final GpxCache gpxCache = new GpxCache();
     // counts loadFolder calls - results of an older one are dropped
-    private int loadGeneration = 0;
+    // volatile: the lens run reads it in the background to stop early (plan 11)
+    private volatile int loadGeneration = 0;
     // DoUndoManager is a singleton - its listener is removed in stop(), otherwise it keeps this window alive
     private final ChangeListener<Number> undoListener = (observable, oldValue, newValue) -> updateButtons();
     private ExifTool exifTool;
@@ -315,6 +316,14 @@ public class GeoTagger implements Initializable {
     // "Copy image data" reads all tags with ExifTool - in the background, one file at a time
     private final ExecutorService clipboardReader = Executors.newSingleThreadExecutor(runnable -> {
         final Thread thread = new Thread(runnable, "GeoTagger-clipboard");
+        thread.setDaemon(true);
+        return thread;
+    });
+    // the hint after loading that files got values from their .xmp - null if none did (plan 11)
+    private String xmpMessage;
+    // lens names from the maker notes after loading - in the background, the window isn't busy meanwhile (plan 11)
+    private final ExecutorService lensReader = Executors.newSingleThreadExecutor(runnable -> {
+        final Thread thread = new Thread(runnable, "GeoTagger-lens");
         thread.setDaemon(true);
         return thread;
     });
@@ -402,6 +411,7 @@ public class GeoTagger implements Initializable {
         mapPane.dispose();
         imageInfoPane.dispose();
         clipboardReader.shutdownNow();
+        lensReader.shutdownNow();
         closeExifTool();
         if (previewProvider != null) {
             previewProvider.clearCache();
@@ -679,6 +689,64 @@ public class GeoTagger implements Initializable {
      */
     Future<?> clipboardReaderIdle() {
         return clipboardReader.submit(() -> { });
+    }
+
+    /**
+     * @return done once the lens names of the last loading are read and shown (plan 11) - for UI tests
+     */
+    Future<?> lensRunIdle() {
+        return lensReader.submit(() -> { });
+    }
+
+    /**
+     * Lens names from the maker notes for the files without one - in the background, the user can go on working; the
+     * list is updated once at the end (plan 11, user decision 24.11.2026).
+     *
+     * @param generation the loading these files belong to - another loading drops the result
+     */
+    private void startLensRun(int generation) {
+        final MetadataReader lensSource = reader;
+        final List<MediaFile> withoutLens = files.stream().filter(file -> file.info().lens() == null).toList();
+        if (lensSource == null || withoutLens.isEmpty()) {
+            return;
+        }
+        final int total = withoutLens.size();
+        lensReader.submit(() -> {
+            Map<Path, String> lenses;
+            try {
+                lenses = lensSource.makerLenses(withoutLens.stream().map(MediaFile::path).toList(), done -> Platform.runLater(() -> {
+                    if (generation == loadGeneration) {
+                        showStatus("Reading lens names: " + done + " / " + total);
+                    }
+                }), () -> generation != loadGeneration);
+            } catch (RuntimeException ex) {
+                // ExifTool problems - the lens cells stay empty
+                lenses = Map.of();
+            }
+            final Map<Path, String> read = lenses;
+            Platform.runLater(() -> {
+                if (generation != loadGeneration) {
+                    return;
+                }
+                withoutLens.forEach(file -> {
+                    if (read.containsKey(file.path())) {
+                        file.setLens(read.get(file.path()));
+                    }
+                });
+                mediaTable.refresh();
+                // the hint at the values from the .xmp matters more - it comes back after the progress
+                if (read.isEmpty()) {
+                    if (xmpMessage != null) {
+                        showStatus(xmpMessage);
+                    } else {
+                        updateStatus();
+                    }
+                } else {
+                    showStatus("Lens names read: " + read.size() + " of " + total + " files"
+                            + (xmpMessage != null ? " - " + xmpMessage : ""));
+                }
+            });
+        });
     }
 
     // the block with the current values right away, the tags of the saved file read in the background
@@ -1674,6 +1742,7 @@ public class GeoTagger implements Initializable {
                 panToSelection = true;
             }
             takeXmpValues();
+            startLensRun(generation);
         });
         task.setOnFailed(event -> {
             if (generation != loadGeneration) {
@@ -1693,12 +1762,14 @@ public class GeoTagger implements Initializable {
     // plan 11: what the .xmp of a file has and the file itself doesn't - offered as changes in one undo step, "Save"
     // writes them into the files (user decision 24.11.2026)
     private void takeXmpValues() {
+        xmpMessage = null;
         final Map<MediaFile, Map<Field, Object>> changes = new LinkedHashMap<>();
         files.stream().filter(file -> !file.original().xmpValues().isEmpty())
                 .forEach(file -> changes.put(file, file.original().xmpValues()));
         if (!changes.isEmpty()) {
             perform(new ChangeFieldsAction("Values from .xmp", changes));
-            showStatus(changes.size() + " files got values from their .xmp - save to write them into the files");
+            xmpMessage = changes.size() + " files got values from their .xmp - save to write them into the files";
+            showStatus(xmpMessage);
         }
     }
 

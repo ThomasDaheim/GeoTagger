@@ -72,6 +72,16 @@ public final class MediaFile {
         return original.info();
     }
 
+    /**
+     * The lens name read later from the maker notes (plan 11) - pending changes stay.
+     *
+     * @param lens the lens name
+     */
+    public void setLens(String lens) {
+        original = new Snapshot(original.captureTime(), original.lastModified(), original.values(),
+                original.info().withLens(lens), original.xmpValues());
+    }
+
     public Object value(Field field) {
         return pending.containsKey(field) ? pending.get(field) : original.values().get(field);
     }
@@ -142,7 +152,11 @@ public final class MediaFile {
      * @param fresh values as read from the file after saving
      */
     public void replaceOriginal(Snapshot fresh) {
-        original = Objects.requireNonNull(fresh);
+        Objects.requireNonNull(fresh);
+        // read with -fast2 the lens of the maker notes is missing - GeoTagger never writes it, so it is still right (plan 11)
+        final String lens = original.info().lens();
+        original = fresh.info().lens() != null || lens == null ? fresh
+                : new Snapshot(fresh.captureTime(), fresh.lastModified(), fresh.values(), fresh.info().withLens(lens), fresh.xmpValues());
         pending.clear();
     }
 
