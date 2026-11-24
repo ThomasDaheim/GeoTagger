@@ -17,7 +17,8 @@ Work in progress. Available so far:
 
 * open a folder (optionally with subfolders), recently used folders - the list fills while the metadata is read
 * file list with the values as columns - coordinates like GeoSetter (`N46°40'48.05"; E11°5'28.61"`), changed values in orange, columns can be hidden
-* optional columns, hidden at first: make, model, lens, aperture, exposure time, ISO, focal length (also for 35 mm), file size, file date, image size, rating - sorted by value
+* optional columns, hidden at first: make, model, lens, aperture, exposure time, ISO, focal length (also for 35 mm), file size, file date, image size, rating - sorted by value; lens names from the maker notes are read in the background where EXIF has none
+* the `.xmp` of other programs (Lightroom `<name>.xmp`, darktable `<name.ext>.xmp`) is read too: coordinates, altitude and place the file doesn't have are offered as unsaved changes (one undo step), rating and camera data fill gaps
 * combinable filters like GeoSetter's filter menu: coordinates, place, altitude (with / without), status (changed / unchanged), file type (images / RAW / videos) - a click switches a group to its next value, the number of listed files is shown once ("4 of 1150 files"), "Reset" shows all, the filter is restored at the next start (except the status)
 * preview with navigation and "100 %" mode - RAW files and videos show their embedded preview
 * edit dialog (Ctrl+E, double click, "Edit..."): coordinates, altitude, place fields and time zone - also for several files at once, one undo step per dialog
