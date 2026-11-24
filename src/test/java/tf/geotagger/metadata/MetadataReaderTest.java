@@ -222,6 +222,73 @@ class MetadataReaderTest {
         assertEquals(41.9, media.latitude(), 1e-6);
     }
 
+    // an .xmp written by another program, e.g. Lightroom
+    private void xmp(Path xmp, String... tags) {
+        final List<String> arguments = new ArrayList<>(List.of(tags));
+        arguments.addAll(List.of("-o", xmp.toString()));
+        exifTool.execute(arguments);
+    }
+
+    @Test
+    void xmpFillsMissingCoordinatesAndPlace() {
+        // plan 11: the file has nothing - the values of the .xmp are offered, the original stays as it is in the file
+        final Path file = TestFiles.image(dir, "bild.jpg");
+        xmp(dir.resolve("bild.xmp"), "-XMP-exif:GPSLatitude#=46.5", "-XMP-exif:GPSLongitude#=11.5", "-XMP-photoshop:City=Meran");
+
+        final MediaFile media = reader.read(List.of(file)).get(0);
+
+        assertNull(media.latitude());
+        assertEquals(Map.of(Field.LATITUDE, 46.5, Field.LONGITUDE, 11.5, Field.CITY, "Meran"), media.original().xmpValues());
+    }
+
+    @Test
+    void fileValuesWinOverTheXmp() {
+        final Path file = TestFiles.image(dir, "bild.jpg");
+        exifTool.execute(List.of("-overwrite_original", "-GPS:GPSLatitude#=48.1", "-GPS:GPSLatitudeRef#=N",
+                "-GPS:GPSLongitude#=11.6", "-GPS:GPSLongitudeRef#=E", file.toString()));
+        xmp(dir.resolve("bild.xmp"), "-XMP-exif:GPSLatitude#=46.5", "-XMP-exif:GPSLongitude#=11.5");
+
+        final MediaFile media = reader.read(List.of(file)).get(0);
+
+        assertEquals(48.1, media.latitude(), 1e-6);
+        assertTrue(media.original().xmpValues().isEmpty());
+    }
+
+    @Test
+    void placeIsTakenOnlyAsABlock() {
+        // plan 11: no place of two sources - the file has a city, so the state of the .xmp isn't taken
+        final Path file = TestFiles.image(dir, "bild.jpg");
+        exifTool.execute(List.of("-overwrite_original", "-XMP-photoshop:City=Bozen", file.toString()));
+        xmp(dir.resolve("bild.xmp"), "-XMP-photoshop:State=Südtirol");
+
+        assertTrue(reader.read(List.of(file)).get(0).original().xmpValues().isEmpty());
+    }
+
+    @Test
+    void darktableXmpWinsOverLightroom() {
+        final Path file = TestFiles.image(dir, "bild.jpg");
+        xmp(dir.resolve("bild.jpg.xmp"), "-XMP-photoshop:City=Meran");
+        xmp(dir.resolve("bild.xmp"), "-XMP-photoshop:City=Rom");
+
+        assertEquals("Meran", reader.read(List.of(file)).get(0).original().xmpValues().get(Field.CITY));
+    }
+
+    @Test
+    void xmpRatingAndLensFillGaps() {
+        final Path unrated = TestFiles.image(dir, "a.jpg");
+        final Path rated = TestFiles.image(dir, "b.jpg");
+        exifTool.execute(List.of("-overwrite_original", "-XMP-xmp:Rating=0", unrated.toString()));
+        exifTool.execute(List.of("-overwrite_original", "-XMP-xmp:Rating=2", rated.toString()));
+        xmp(dir.resolve("a.xmp"), "-XMP-xmp:Rating=4", "-XMP-exifEX:LensModel=Lens X");
+        xmp(dir.resolve("b.xmp"), "-XMP-xmp:Rating=4");
+
+        final List<MediaFile> media = reader.read(List.of(unrated, rated));
+
+        assertEquals(4, media.get(0).info().rating());
+        assertEquals("Lens X", media.get(0).info().lens());
+        assertEquals(2, media.get(1).info().rating());
+    }
+
     @Test
     void readsCameraData() throws IOException {
         final Path file = TestFiles.image(dir, "kamera.jpg");

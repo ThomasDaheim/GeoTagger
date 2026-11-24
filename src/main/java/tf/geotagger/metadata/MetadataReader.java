@@ -39,6 +39,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -224,33 +225,67 @@ public class MetadataReader {
 
     private List<MediaFile> readChunk(ExifTool tool, List<Path> chunk) {
         final Map<Path, Map<String, Object>> entries = byPath(tool.readJson(chunk, ReadTag.keys(), READ_OPTIONS));
-        final List<Path> sidecars = chunk.stream()
-                .filter(file -> FormatProfile.of(file).orElseThrow() == FormatProfile.SIDECAR)
-                .map(FormatProfile::sidecarFor)
-                .filter(Files::isRegularFile)
-                .toList();
-        final Map<Path, Map<String, Object>> sidecarEntries = byPath(tool.readJson(sidecars, ReadTag.keys(), READ_OPTIONS));
+        // plan 11: the .xmp of every file - for sidecar formats the one GeoTagger writes, for the others the more
+        // specific of those other programs write
+        final Map<Path, Path> xmpFiles = new HashMap<>();
+        for (Path file : chunk) {
+            xmpFileOf(file).ifPresent(xmp -> xmpFiles.put(file, xmp));
+        }
+        final Map<Path, Map<String, Object>> xmpEntries = byPath(tool.readJson(List.copyOf(xmpFiles.values()), ReadTag.keys(), READ_OPTIONS));
 
         final List<MediaFile> files = new ArrayList<>(chunk.size());
         for (Path file : chunk) {
             final FormatProfile profile = FormatProfile.of(file).orElseThrow();
             final Map<String, Object> entry = entries.getOrDefault(key(file), Map.of());
+            final Map<String, Object> xmpEntry = xmpFiles.containsKey(file)
+                    ? xmpEntries.getOrDefault(key(xmpFiles.get(file)), Map.of()) : Map.of();
             final Map<Field, Object> values = new EnumMap<>(Field.class);
             values.putAll(MetadataParser.values(entry));
-            PhotoInfo info = MetadataParser.photoInfo(entry);
+            final Map<Field, Object> xmpValues = MetadataParser.values(xmpEntry);
+            final PhotoInfo xmpInfo = MetadataParser.photoInfo(xmpEntry);
+            PhotoInfo info = MetadataParser.photoInfo(entry).withGapsFrom(xmpInfo);
+            final Map<Field, Object> offered;
             if (profile == FormatProfile.SIDECAR) {
-                final Map<String, Object> sidecar = sidecarEntries.getOrDefault(key(FormatProfile.sidecarFor(file)), Map.of());
-                values.putAll(MetadataParser.values(sidecar));
-                // plan 10: the camera data are those of the file, a rating in the .xmp wins
-                final Integer rating = MetadataParser.photoInfo(sidecar).rating();
-                if (rating != null) {
-                    info = info.withRating(rating);
+                // the .xmp is the only store of these formats - it wins, also with its rating (plan 10)
+                values.putAll(xmpValues);
+                if (xmpInfo.rating() != null) {
+                    info = info.withRating(xmpInfo.rating());
                 }
+                offered = Map.of();
+            } else {
+                offered = missingValues(values, xmpValues);
             }
-            final Snapshot snapshot = new Snapshot(MetadataParser.captureTime(entry), lastModified(file), values, info);
+            final Snapshot snapshot = new Snapshot(MetadataParser.captureTime(entry), lastModified(file), values, info, offered);
             files.add(new MediaFile(file, profile.mediaType(), snapshot));
         }
         return files;
+    }
+
+    private static Optional<Path> xmpFileOf(Path file) {
+        final List<Path> candidates = FormatProfile.of(file).orElseThrow() == FormatProfile.SIDECAR
+                ? List.of(FormatProfile.sidecarFor(file)) : FormatProfile.xmpFilesFor(file);
+        return candidates.stream().filter(Files::isRegularFile).findFirst();
+    }
+
+    /**
+     * The values of the .xmp for what the file doesn't have (plan 11): coordinates only if the file has none, the
+     * altitude if it has none, the place only as a whole if the file has no place field - no place of two sources.
+     * The time zone belongs to the camera and isn't taken.
+     */
+    private static Map<Field, Object> missingValues(Map<Field, Object> file, Map<Field, Object> xmp) {
+        final Map<Field, Object> missing = new EnumMap<>(Field.class);
+        if (!file.containsKey(Field.LATITUDE) && !file.containsKey(Field.LONGITUDE)
+                && xmp.containsKey(Field.LATITUDE) && xmp.containsKey(Field.LONGITUDE)) {
+            missing.put(Field.LATITUDE, xmp.get(Field.LATITUDE));
+            missing.put(Field.LONGITUDE, xmp.get(Field.LONGITUDE));
+        }
+        if (!file.containsKey(Field.ALTITUDE) && xmp.containsKey(Field.ALTITUDE)) {
+            missing.put(Field.ALTITUDE, xmp.get(Field.ALTITUDE));
+        }
+        if (Field.PLACE_FIELDS.stream().noneMatch(file::containsKey)) {
+            Field.PLACE_FIELDS.stream().filter(xmp::containsKey).forEach(field -> missing.put(field, xmp.get(field)));
+        }
+        return missing;
     }
 
     private static Map<Path, Map<String, Object>> byPath(List<Map<String, Object>> entries) {

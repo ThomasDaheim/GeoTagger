@@ -1673,6 +1673,7 @@ public class GeoTagger implements Initializable {
             } finally {
                 panToSelection = true;
             }
+            takeXmpValues();
         });
         task.setOnFailed(event -> {
             if (generation != loadGeneration) {
@@ -1687,6 +1688,18 @@ public class GeoTagger implements Initializable {
                     String.valueOf(task.getException().getMessage()));
         });
         runTask(task);
+    }
+
+    // plan 11: what the .xmp of a file has and the file itself doesn't - offered as changes in one undo step, "Save"
+    // writes them into the files (user decision 24.11.2026)
+    private void takeXmpValues() {
+        final Map<MediaFile, Map<Field, Object>> changes = new LinkedHashMap<>();
+        files.stream().filter(file -> !file.original().xmpValues().isEmpty())
+                .forEach(file -> changes.put(file, file.original().xmpValues()));
+        if (!changes.isEmpty()) {
+            perform(new ChangeFieldsAction("Values from .xmp", changes));
+            showStatus(changes.size() + " files got values from their .xmp - save to write them into the files");
+        }
     }
 
     @FXML

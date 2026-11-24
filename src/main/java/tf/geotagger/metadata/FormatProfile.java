@@ -78,6 +78,16 @@ public enum FormatProfile {
         return Optional.empty();
     }
 
+    /**
+     * The .xmp files other programs write next to a file (plan 11), the more specific one first.
+     *
+     * @param file a photo or video
+     * @return {@code <name.ext>.xmp} (e.g. darktable) and {@code <name>.xmp} (e.g. Lightroom) - whether they exist or not
+     */
+    public static List<Path> xmpFilesFor(Path file) {
+        return List.of(file.resolveSibling(file.getFileName() + ".xmp"), sidecarFor(file));
+    }
+
     public static Path sidecarFor(Path file) {
         final String name = file.getFileName().toString();
         final int dot = name.lastIndexOf('.');

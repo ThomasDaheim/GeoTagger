@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2014ff Thomas Feuster
  * All rights reserved.
- * 
+ *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
  * 1. Redistributions of source code must retain the above copyright
@@ -11,7 +11,7 @@
  *    documentation and/or other materials provided with the distribution.
  * 3. The name of the author may not be used to endorse or promote products
  *    derived from this software without specific prior written permission.
- * 
+ *
  * THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR
  * IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
  * OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
@@ -38,28 +38,48 @@ import java.util.Objects;
  * @param lastModified modification time of the file when it was read - used to detect changes from outside
  * @param values field values found in the file - copied, without null values
  * @param info camera, exposure and image data - only read, null means PhotoInfo.NONE (plan 10)
+ * @param xmpValues values of the file's .xmp for fields the file doesn't have - offered as changes after loading,
+ * empty for sidecar formats (their .xmp is in values) (plan 11); copied, without null values, null means empty
  */
-public record Snapshot(CaptureTime captureTime, FileTime lastModified, Map<Field, Object> values, PhotoInfo info) {
+public record Snapshot(CaptureTime captureTime, FileTime lastModified, Map<Field, Object> values, PhotoInfo info,
+        Map<Field, Object> xmpValues) {
     public Snapshot {
         Objects.requireNonNull(lastModified);
         info = info == null ? PhotoInfo.NONE : info;
-        final EnumMap<Field, Object> copy = new EnumMap<>(Field.class);
-        values.forEach((field, value) -> {
-            if (value != null) {
-                copy.put(field, value);
-            }
-        });
-        values = Collections.unmodifiableMap(copy);
+        values = withoutNulls(values);
+        xmpValues = withoutNulls(xmpValues == null ? Map.of() : xmpValues);
     }
 
     /**
-     * Values without camera data.
+     * Values without camera data and .xmp.
      *
      * @param captureTime may be null if the file has no capture time
      * @param lastModified modification time of the file when it was read
      * @param values field values found in the file
      */
     public Snapshot(CaptureTime captureTime, FileTime lastModified, Map<Field, Object> values) {
-        this(captureTime, lastModified, values, PhotoInfo.NONE);
+        this(captureTime, lastModified, values, PhotoInfo.NONE, Map.of());
+    }
+
+    /**
+     * Values with camera data, without .xmp.
+     *
+     * @param captureTime may be null if the file has no capture time
+     * @param lastModified modification time of the file when it was read
+     * @param values field values found in the file
+     * @param info camera, exposure and image data
+     */
+    public Snapshot(CaptureTime captureTime, FileTime lastModified, Map<Field, Object> values, PhotoInfo info) {
+        this(captureTime, lastModified, values, info, Map.of());
+    }
+
+    private static Map<Field, Object> withoutNulls(Map<Field, Object> values) {
+        final EnumMap<Field, Object> copy = new EnumMap<>(Field.class);
+        values.forEach((field, value) -> {
+            if (value != null) {
+                copy.put(field, value);
+            }
+        });
+        return Collections.unmodifiableMap(copy);
     }
 }

@@ -49,6 +49,25 @@ public record PhotoInfo(String make, String model, String lens, Double aperture,
     public static final PhotoInfo NONE = new PhotoInfo(null, null, null, null, null, null, null, null, null, null, null, null);
 
     /**
+     * The values of another source for what is missing here - e.g. of the .xmp another program wrote (plan 11).
+     *
+     * @param other the other source
+     * @return a copy with the missing values of other - a rating of 0 (not rated) counts as missing; the file size
+     * stays, the one of another file never fits
+     */
+    public PhotoInfo withGapsFrom(PhotoInfo other) {
+        return new PhotoInfo(first(make, other.make), first(model, other.model), first(lens, other.lens),
+                first(aperture, other.aperture), first(exposureTime, other.exposureTime), first(iso, other.iso),
+                first(focalLength, other.focalLength), first(focalLength35, other.focalLength35), first(width, other.width),
+                first(height, other.height), rating == null || rating == 0 ? first(other.rating, rating) : rating,
+                fileSize);
+    }
+
+    private static <T> T first(T value, T fallback) {
+        return value != null ? value : fallback;
+    }
+
+    /**
      * @param newRating the rating to use instead, e.g. the one of a sidecar file
      * @return a copy with this rating
      */
