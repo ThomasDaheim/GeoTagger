@@ -335,6 +335,22 @@ class GeoTaggerMapMenuUiTest {
     }
 
     @Test
+    void refreshOfAnUnchangedPopupLeavesTheMap(FxRobot robot) throws TimeoutException {
+        // final review of plan 11: the user panned away from the popup - a change of another file mustn't pan back
+        loadImages(robot, new double[] {46.5, 11.5}, new double[] {46.6, 11.6});
+        selectOnly(robot, "a.jpg");
+        fire(robot, item(new LatLon(46.5, 11.5), "showImageInfoItem"));
+        js("myMap.setView([47.5, 12.5], 12, {animate: false})");
+
+        js(marker(fileNamed(robot, "b.jpg")) + ".setLatLng([46.65, 11.65]).fire('dragend')");
+        WaitForAsyncUtils.waitForFxEvents();
+
+        assertEquals(47.5, ((Number) js("myMap.getCenter().lat")).doubleValue(), 1e-3);
+        assertEquals(12.5, ((Number) js("myMap.getCenter().lng")).doubleValue(), 1e-3);
+        assertEquals(Boolean.TRUE, js("geoPopupOpen()"));
+    }
+
+    @Test
     void popupShowsTheNewValues(FxRobot robot) throws TimeoutException {
         // plan 11: dragging the marker of the popup's file moves the popup with its new coordinates; dragging another
         // marker leaves the popup at its file

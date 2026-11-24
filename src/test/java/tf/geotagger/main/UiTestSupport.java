@@ -29,6 +29,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import javafx.scene.Node;
@@ -96,6 +97,17 @@ final class UiTestSupport {
     static void waitUntilIdle(GeoTagger controller) throws TimeoutException {
         WaitForAsyncUtils.waitFor(30, TimeUnit.SECONDS, () -> !controller.isBusy());
         // the result is shown in an event handler on the JavaFX thread - wait until it has run
+        WaitForAsyncUtils.waitForFxEvents();
+        // plan 11: after loading the lens names are read in the background - at its end the table is refreshed and
+        // its rows are new; a test must not click a row of before
+        try {
+            controller.lensRunIdle().get(60, TimeUnit.SECONDS);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(ex);
+        } catch (ExecutionException ex) {
+            throw new IllegalStateException(ex);
+        }
         WaitForAsyncUtils.waitForFxEvents();
     }
 

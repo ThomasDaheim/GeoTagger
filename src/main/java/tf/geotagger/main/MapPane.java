@@ -77,6 +77,9 @@ public class MapPane extends StackPane {
     private final Map<String, MediaFile> filesById = new HashMap<>();
     // the file of the image info popup shown last - whether it's still open, the map knows (plan 11)
     private MediaFile popupFile;
+    // what it showed, and where - refreshPopup() opens it again only if one of them changed
+    private MapPopup shownPopup;
+    private LatLon shownPopupPosition;
     private final ContextMenu contextMenu = new ContextMenu();
     private final MenuItem setPositionHere = new MenuItem();
     // plan 9: zoom, image info and select nearby
@@ -242,6 +245,8 @@ public class MapPane extends StackPane {
      */
     void showPopup(MediaFile file, MapPopup popup) {
         popupFile = file;
+        shownPopup = popup;
+        shownPopupPosition = MapMarkers.position(file).orElse(null);
         withMap(view -> view.showPopup(MapMarkers.id(file), popup));
     }
 
@@ -254,7 +259,11 @@ public class MapPane extends StackPane {
             return;
         }
         if (filesById.containsValue(popupFile) && popupFile.hasCoordinates()) {
-            showPopup(popupFile, popupContent.apply(popupFile));
+            // only if something of its file changed - opening it again pans the map to it (final review of plan 11)
+            final MapPopup popup = popupContent.apply(popupFile);
+            if (!popup.equals(shownPopup) || !Objects.equals(MapMarkers.position(popupFile).orElse(null), shownPopupPosition)) {
+                showPopup(popupFile, popup);
+            }
         } else {
             mapView.closePopup();
             popupFile = null;

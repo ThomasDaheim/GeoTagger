@@ -50,6 +50,7 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.Supplier;
 import tf.exiftool.ExifTool;
+import tf.geo.LatLon;
 import tf.geotagger.model.Field;
 import tf.geotagger.model.MediaFile;
 import tf.geotagger.model.PhotoInfo;
@@ -67,6 +68,9 @@ public class MetadataReader {
     private static final List<String> READ_OPTIONS = List.of("-fast2");
     // the lens as ExifTool knows it from all sources incl. the maker notes, e.g. for a Canon without EXIF lens (plan 11)
     private static final String LENS_ID_TAG = "Composite:LensID";
+    // an .xmp with coordinates this close to those of the file means the same position - more is a photo moved in
+    // another program (final review of plan 11)
+    static final double XMP_SAME_POSITION_METERS = 50;
 
     private final ExifTool exifTool;
     // null: only exifTool reads
@@ -128,20 +132,32 @@ public class MetadataReader {
      */
     public Map<Path, String> makerLenses(List<Path> files, IntConsumer progress, BooleanSupplier cancelled) {
         final Map<Path, String> lenses = new LinkedHashMap<>();
-        int done = 0;
-        for (int start = 0; start < files.size() && !cancelled.getAsBoolean(); start += CHUNK_SIZE) {
-            final List<Path> chunk = files.subList(start, Math.min(start + CHUNK_SIZE, files.size()));
-            // without -n: with it, LensID is a number; without -fast2: the maker notes are needed here
-            final Map<Path, Map<String, Object>> entries = byPath(exifTool.readJson(chunk, List.of(LENS_ID_TAG), List.of(), false));
-            for (Path file : chunk) {
-                final Object value = entries.getOrDefault(key(file), Map.of()).get(LENS_ID_TAG);
-                final String lens = value == null ? "" : value.toString().trim();
-                if (!lens.isEmpty() && !lens.startsWith("Unknown")) {
-                    lenses.put(file, lens);
+        if (files.isEmpty()) {
+            return lenses;
+        }
+        // its own process if possible: preview, image info and saving share the main ExifTool, and a chunk of maker
+        // notes takes seconds (final review of plan 11)
+        final ExifTool tool = extraProcess != null ? extraProcess.get() : exifTool;
+        try {
+            int done = 0;
+            for (int start = 0; start < files.size() && !cancelled.getAsBoolean(); start += CHUNK_SIZE) {
+                final List<Path> chunk = files.subList(start, Math.min(start + CHUNK_SIZE, files.size()));
+                // without -n: with it, LensID is a number; without -fast2: the maker notes are needed here
+                final Map<Path, Map<String, Object>> entries = byPath(tool.readJson(chunk, List.of(LENS_ID_TAG), List.of(), false));
+                for (Path file : chunk) {
+                    final Object value = entries.getOrDefault(key(file), Map.of()).get(LENS_ID_TAG);
+                    final String lens = value == null ? "" : value.toString().trim();
+                    if (!lens.isEmpty() && !lens.startsWith("Unknown")) {
+                        lenses.put(file, lens);
+                    }
                 }
+                done += chunk.size();
+                progress.accept(done);
             }
-            done += chunk.size();
-            progress.accept(done);
+        } finally {
+            if (tool != exifTool) {
+                tool.close();
+            }
         }
         return lenses;
     }
@@ -302,14 +318,26 @@ public class MetadataReader {
     /**
      * The values of the .xmp for what the file doesn't have (plan 11): coordinates only if the file has none, the
      * altitude if it has none, the place only as a whole if the file has no place field - no place of two sources.
-     * The time zone belongs to the camera and isn't taken.
+     * Altitude and place only if the .xmp means the same position: none of its own or within XMP_SAME_POSITION_METERS
+     * of the file's - a photo moved in another program has the place of its new position there (final review of
+     * plan 11). The time zone belongs to the camera and isn't taken.
+     *
+     * @param file values of the file itself
+     * @param xmp values of its .xmp
+     * @return the values of the .xmp to offer
      */
     private static Map<Field, Object> missingValues(Map<Field, Object> file, Map<Field, Object> xmp) {
         final Map<Field, Object> missing = new EnumMap<>(Field.class);
-        if (!file.containsKey(Field.LATITUDE) && !file.containsKey(Field.LONGITUDE)
-                && xmp.containsKey(Field.LATITUDE) && xmp.containsKey(Field.LONGITUDE)) {
+        final boolean fileHasPosition = file.containsKey(Field.LATITUDE) && file.containsKey(Field.LONGITUDE);
+        final boolean xmpHasPosition = xmp.containsKey(Field.LATITUDE) && xmp.containsKey(Field.LONGITUDE);
+        if (!file.containsKey(Field.LATITUDE) && !file.containsKey(Field.LONGITUDE) && xmpHasPosition) {
             missing.put(Field.LATITUDE, xmp.get(Field.LATITUDE));
             missing.put(Field.LONGITUDE, xmp.get(Field.LONGITUDE));
+        }
+        if (fileHasPosition && xmpHasPosition
+                && new LatLon((Double) file.get(Field.LATITUDE), (Double) file.get(Field.LONGITUDE)).distanceTo(
+                        new LatLon((Double) xmp.get(Field.LATITUDE), (Double) xmp.get(Field.LONGITUDE))) > XMP_SAME_POSITION_METERS) {
+            return missing;
         }
         if (!file.containsKey(Field.ALTITUDE) && xmp.containsKey(Field.ALTITUDE)) {
             missing.put(Field.ALTITUDE, xmp.get(Field.ALTITUDE));

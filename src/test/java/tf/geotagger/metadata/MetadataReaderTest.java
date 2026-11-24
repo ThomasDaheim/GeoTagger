@@ -312,6 +312,62 @@ class MetadataReaderTest {
     }
 
     @Test
+    void lensRunUsesItsOwnProcess() {
+        // final review of plan 11: reading the maker notes takes seconds per chunk - preview, image info and saving
+        // share the main ExifTool and mustn't wait for it
+        final Path file = TestFiles.image(dir, "bild.jpg");
+        final AtomicInteger sharedCalls = new AtomicInteger();
+        final AtomicInteger started = new AtomicInteger();
+        final AtomicInteger closed = new AtomicInteger();
+        try (ExifTool shared = new ExifTool(ExifToolTestSupport.require()) {
+            @Override
+            public List<Map<String, Object>> readJson(List<Path> files, List<String> tags, List<String> options, boolean numeric) {
+                sharedCalls.incrementAndGet();
+                return super.readJson(files, tags, options, numeric);
+            }
+        }) {
+            final MetadataReader withExtra = new MetadataReader(shared, () -> {
+                started.incrementAndGet();
+                return new ExifTool(ExifToolTestSupport.require()) {
+                    @Override
+                    public synchronized void close() {
+                        closed.incrementAndGet();
+                        super.close();
+                    }
+                };
+            }, 4);
+
+            withExtra.makerLenses(List.of(file), done -> {}, () -> false);
+        }
+
+        assertEquals(0, sharedCalls.get());
+        assertEquals(1, started.get());
+        assertEquals(1, closed.get());
+    }
+
+    @Test
+    void xmpAltitudeAndPlaceOnlyWithMatchingCoordinates() {
+        // final review of plan 11: the photo was moved in another program - the place of the .xmp belongs to its own
+        // coordinates, not to those of the file
+        final Path moved = TestFiles.image(dir, "moved.jpg");
+        final Path same = TestFiles.image(dir, "same.jpg");
+        for (Path file : List.of(moved, same)) {
+            exifTool.execute(List.of("-overwrite_original", "-GPS:GPSLatitude#=48.1", "-GPS:GPSLatitudeRef#=N",
+                    "-GPS:GPSLongitude#=11.6", "-GPS:GPSLongitudeRef#=E", file.toString()));
+        }
+        xmp(dir.resolve("moved.xmp"), "-XMP-exif:GPSLatitude#=46.5", "-XMP-exif:GPSLongitude#=11.5",
+                "-XMP-exif:GPSAltitude#=300", "-XMP-photoshop:City=Meran");
+        // about 10 m away - the same place
+        xmp(dir.resolve("same.xmp"), "-XMP-exif:GPSLatitude#=48.10009", "-XMP-exif:GPSLongitude#=11.6",
+                "-XMP-exif:GPSAltitude#=520", "-XMP-photoshop:City=München");
+
+        final List<MediaFile> media = reader.read(List.of(moved, same));
+
+        assertTrue(media.get(0).original().xmpValues().isEmpty(), media.get(0).original().xmpValues().toString());
+        assertEquals(Map.of(Field.ALTITUDE, 520.0, Field.CITY, "München"), media.get(1).original().xmpValues());
+    }
+
+    @Test
     void lensRunStopsBetweenChunks() throws IOException {
         // plan 11: another folder was opened - the rest of the old one isn't read anymore
         final List<Path> files = new ArrayList<>();
