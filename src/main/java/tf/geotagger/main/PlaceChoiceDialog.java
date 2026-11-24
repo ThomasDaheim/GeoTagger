@@ -73,8 +73,10 @@ final class PlaceChoiceDialog {
      * @param place the place - as chosen in the list, with the edited state, city and sublocation; for NEAREST_FOR_ALL
      * the first entry of the list as it came
      * @param scope where the choice applies
+     * @param selected the place selected in the list, without the edits - "Use for all" compares other groups with it
+     * (plan 11)
      */
-    record Choice(Place place, Scope scope) {
+    record Choice(Place place, Scope scope, Place selected) {
     }
 
     /**
@@ -175,15 +177,15 @@ final class PlaceChoiceDialog {
         cancel.setId("placeChoiceCancel");
         cancel.setCancelButton(true);
         use.setOnAction(event -> {
-            result.set(new Choice(edited(list, state, city, sublocation), Scope.THIS));
+            result.set(new Choice(edited(list, state, city, sublocation), Scope.THIS, selected(list).place()));
             stage.close();
         });
         useForAll.setOnAction(event -> {
-            result.set(new Choice(edited(list, state, city, sublocation), Scope.FOR_ALL));
+            result.set(new Choice(edited(list, state, city, sublocation), Scope.FOR_ALL, selected(list).place()));
             stage.close();
         });
         nearestForAll.setOnAction(event -> {
-            result.set(new Choice(candidates.get(0).place(), Scope.NEAREST_FOR_ALL));
+            result.set(new Choice(candidates.get(0).place(), Scope.NEAREST_FOR_ALL, candidates.get(0).place()));
             stage.close();
         });
         cancel.setOnAction(event -> stage.close());
@@ -224,9 +226,14 @@ final class PlaceChoiceDialog {
 
     // the chosen entry with the state, city and sublocation as edited - empty fields delete the value
     private static Place edited(ListView<NearbyPlace> list, TextField state, TextField city, TextField sublocation) {
-        final NearbyPlace selected = Objects.requireNonNullElse(list.getSelectionModel().getSelectedItem(), list.getItems().get(0));
+        final NearbyPlace selected = selected(list);
         return new Place(selected.place().countryCode(), selected.place().country(), state.getText(), city.getText(),
                 sublocation.getText());
+    }
+
+    // the entry selected in the list - the first one if none is
+    private static NearbyPlace selected(ListView<NearbyPlace> list) {
+        return Objects.requireNonNullElse(list.getSelectionModel().getSelectedItem(), list.getItems().get(0));
     }
 
     /**

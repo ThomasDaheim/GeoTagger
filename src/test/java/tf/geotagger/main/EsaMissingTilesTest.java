@@ -31,6 +31,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import tf.geo.service.SrtmFormat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class EsaMissingTilesTest {
@@ -67,5 +68,17 @@ class EsaMissingTilesTest {
         GeoTaggerPreferences.SRTM1_NOT_AT_ESA.put("x;N43E008=yesterday;readme=2026-11-21;;N44E008=2026-11-21");
 
         assertEquals(Set.of("N44E008"), EsaMissingTiles.load(TODAY));
+    }
+
+    @Test
+    void srtm3TilesAreRememberedSeparately() {
+        // plan 11: not even in the SRTM3 block of viewfinderpanoramas (open sea)
+        EsaMissingTiles.add(SrtmFormat.SRTM3, List.of("N43E009"), TODAY);
+        EsaMissingTiles.add(List.of("N43E008"), TODAY);
+
+        assertEquals(Set.of("N43E009"), EsaMissingTiles.load(SrtmFormat.SRTM3, TODAY));
+        assertEquals(Set.of("N43E008"), EsaMissingTiles.load(SrtmFormat.SRTM1, TODAY));
+        assertEquals(Set.of("N43E008"), EsaMissingTiles.load(TODAY));
+        assertEquals(Set.of(), EsaMissingTiles.load(SrtmFormat.SRTM3, LocalDate.of(2026, 12, 22)));
     }
 }

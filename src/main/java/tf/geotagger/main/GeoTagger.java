@@ -34,6 +34,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
@@ -283,6 +284,8 @@ public class GeoTagger implements Initializable {
     private Callable<AltitudeEnricher> altitudeService = () -> AltitudeServiceFactory.enricher(Thread::sleep);
     private Predicate<AltitudeQuestions.Tiles> confirmDownload = this::confirmDownload;
     private SrtmDownloader srtmDownloader = new SrtmDownloader(new JdkFileDownload());
+    // what SrtmDownloader reports for a tile a downloaded block doesn't contain
+    private static final String NOT_IN_DOWNLOAD = ": not contained in the download";
     // "format|tile" of tiles a download of this session didn't bring - not asked for again
     private final Set<String> unavailableTiles = new HashSet<>();
     // GPX files the sync dialog read in this session - per file, read again when changed
@@ -679,6 +682,13 @@ public class GeoTagger implements Initializable {
     }
 
     /**
+     * @param writer replaces the writer of the current ExifTool - for UI tests of failed saves (plan 11)
+     */
+    void setWriter(MetadataWriter writer) {
+        this.writer = writer;
+    }
+
+    /**
      * @param showInExplorer replaces "Show in Explorer" - for UI tests
      * @param open replaces "Open with default application" - for UI tests
      */
@@ -1016,12 +1026,12 @@ public class GeoTagger implements Initializable {
     private Map<MediaFile, Place> choosePlaces(PlaceRun run, Set<MediaFile> chosen) {
         final Map<MediaFile, Place> places = new LinkedHashMap<>(run.places());
         final List<List<MediaFile>> groups = PlaceChoices.groups(run.choices());
-        Place forAll = null;
+        PlaceChoiceDialog.Choice forAll = null;
         for (int i = 0; i < groups.size(); i++) {
             final List<MediaFile> group = groups.get(i);
             final List<NearbyPlace> candidates = run.choices().get(group.get(0));
             if (forAll != null) {
-                final Place place = PlaceChoices.forOtherGroup(forAll, candidates);
+                final Place place = PlaceChoices.forOtherGroup(forAll.place(), forAll.selected(), candidates);
                 group.forEach(file -> places.put(file, place));
                 chosen.addAll(group);
                 continue;
@@ -1037,7 +1047,7 @@ public class GeoTagger implements Initializable {
                 group.forEach(file -> places.put(file, choice.get().place()));
                 chosen.addAll(group);
                 if (choice.get().scope() == PlaceChoiceDialog.Scope.FOR_ALL) {
-                    forAll = choice.get().place();
+                    forAll = choice.get();
                 }
             }
         }
@@ -1108,7 +1118,9 @@ public class GeoTagger implements Initializable {
         }
         // tiles a download of this session didn't bring (e.g. sea tiles, a failed upgrade) - asking again would only
         // repeat it
-        final Predicate<String> notTried = tile -> !unavailableTiles.contains(format + "|" + tile);
+        // and tiles not even their SRTM3 block had within the last 30 days, e.g. on the open sea (plan 11)
+        final Set<String> notInSrtm3 = EsaMissingTiles.load(SrtmFormat.SRTM3, LocalDate.now());
+        final Predicate<String> notTried = tile -> !unavailableTiles.contains(format + "|" + tile) && !notInSrtm3.contains(tile);
         final AltitudeQuestions.Tiles toDownload = new AltitudeQuestions.Tiles(missing.stream().filter(notTried).toList(),
                 upgrades.stream().filter(notTried).toList());
         if (toDownload.isEmpty()) {
@@ -1149,6 +1161,8 @@ public class GeoTagger implements Initializable {
         final List<String> srtm3 = all.stream().filter(tile -> downloadFormat(tile, format, notAtEsa) == SrtmFormat.SRTM3).toList();
         final int srtm1Files = downloader.sources(srtm1, SrtmFormat.SRTM1).size();
         final int plannedFiles = srtm1Files + downloader.sources(srtm3, SrtmFormat.SRTM3).size();
+        // filled in the background, read when the task succeeded
+        final List<String> notInSrtm3 = Collections.synchronizedList(new ArrayList<>());
         final Task<SrtmDownloader.Result> task = new Task<>() {
             @Override
             protected SrtmDownloader.Result call() throws IOException {
@@ -1181,6 +1195,13 @@ public class GeoTagger implements Initializable {
                     present.addAll(result.present());
                     missing.addAll(result.missing());
                     problems.addAll(result.problems());
+                    // the block came, but without the tile - or there is no block: nothing to fetch there (plan 11);
+                    // a failed download isn't remembered
+                    for (String tile : result.missing()) {
+                        if (result.notOnServer().contains(tile) || result.problems().contains(tile + NOT_IN_DOWNLOAD)) {
+                            notInSrtm3.add(tile);
+                        }
+                    }
                 }
                 // ESA's 404 for a tile that came as SRTM3 is nothing to warn about
                 problems.removeIf(problem -> present.stream().anyMatch(problem::contains));
@@ -1200,6 +1221,10 @@ public class GeoTagger implements Initializable {
             if (!result.notOnServer().isEmpty()) {
                 // not asked again for 30 days, a missing one comes as SRTM3 (plan 8)
                 EsaMissingTiles.add(result.notOnServer(), LocalDate.now());
+            }
+            if (!notInSrtm3.isEmpty()) {
+                // not downloaded again for 30 days (plan 11)
+                EsaMissingTiles.add(SrtmFormat.SRTM3, notInSrtm3, LocalDate.now());
             }
             lookUpAltitudes(scope, result.problems());
         });

@@ -324,6 +324,36 @@ class GeoTaggerAltitudeUiTest {
     }
 
     @Test
+    void seaTileIsRememberedBeyondTheSession(FxRobot robot) throws TimeoutException {
+        // plan 11: not even the SRTM3 block has it (open sea) - remembered for 30 days like ESA's 404
+        downloadHasTile = false;
+        loadImages(robot);
+        selectOnly(robot);
+
+        press(robot, "#findAltitudeButton");
+        WaitForAsyncUtils.waitFor(15, TimeUnit.SECONDS, () -> robot.lookup(".dialog-pane").tryQuery().isPresent());
+        final DialogPane warning = robot.lookup(".dialog-pane").queryAs(DialogPane.class);
+        robot.interact(() -> ((Button) warning.lookupButton(ButtonType.OK)).fire());
+        UiTestSupport.waitUntilIdle(controller);
+
+        assertEquals(Set.of(TILE), EsaMissingTiles.load(SrtmFormat.SRTM3, LocalDate.now()));
+    }
+
+    @Test
+    void rememberedSeaTileIsNotDownloadedAgain(FxRobot robot) throws TimeoutException {
+        // plan 11: a later session - no question, no download, the altitude comes from openrouteservice
+        EsaMissingTiles.add(SrtmFormat.SRTM3, List.of(TILE), LocalDate.now());
+        loadImages(robot);
+        selectOnly(robot);
+
+        findAltitudes(robot);
+
+        assertTrue(questions.isEmpty(), questions.toString());
+        assertTrue(downloads.isEmpty(), downloads.toString());
+        assertEquals(ORS_ALTITUDE, fileNamed(robot, "a.jpg").altitude());
+    }
+
+    @Test
     void srtm3TileIsUpgradedAfterConfirmation(FxRobot robot) throws TimeoutException, IOException {
         // plan 7: SRTM3 is too coarse on steep slopes - with SRTM1 set, an SRTM3 tile is offered for an upgrade
         GeoTaggerPreferences.SRTM_DOWNLOAD_FORMAT.put(SrtmFormat.SRTM1);

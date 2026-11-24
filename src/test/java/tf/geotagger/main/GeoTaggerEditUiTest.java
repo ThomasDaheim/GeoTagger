@@ -33,8 +33,14 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.IntConsumer;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.DialogPane;
+import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SplitMenuButton;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
@@ -57,6 +63,9 @@ import org.testfx.framework.junit5.Stop;
 import org.testfx.util.WaitForAsyncUtils;
 import tf.exiftool.ExifTool;
 import tf.geotagger.metadata.ExifToolTestSupport;
+import tf.geotagger.metadata.MetadataReader;
+import tf.geotagger.metadata.MetadataWriter;
+import tf.geotagger.metadata.SaveResult;
 import tf.geotagger.metadata.TestFiles;
 import tf.geotagger.model.Field;
 import tf.geotagger.model.MediaFile;
@@ -418,6 +427,76 @@ class GeoTaggerEditUiTest {
         robot.interact(() -> controller.applyExifTool());
 
         assertTrue(robot.lookup("#saveButton").queryButton().isDisabled());
+    }
+
+    // another folder from the drop down of "Open folder..." with a.jpg changed: "Save" in the question - the dialog that
+    // follows is answered with OK; returns its header
+    private String switchFolderAndSave(FxRobot robot, Path other) throws TimeoutException {
+        final MenuItem recent = robot.lookup("#openFolderButton").queryAs(SplitMenuButton.class).getItems().stream()
+                .filter(item -> other.toString().equals(item.getText())).findFirst().orElseThrow();
+        // the question is modal - firing mustn't wait for it to close
+        WaitForAsyncUtils.asyncFx(recent::fire);
+        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> robot.lookup(".dialog-pane").tryQuery().isPresent());
+        final DialogPane question = robot.lookup(".dialog-pane").queryAs(DialogPane.class);
+        final Button save = question.getButtonTypes().stream().filter(type -> "Save".equals(type.getText()))
+                .map(type -> (Button) question.lookupButton(type)).findFirst().orElseThrow();
+        WaitForAsyncUtils.asyncFx(save::fire);
+        WaitForAsyncUtils.waitFor(15, TimeUnit.SECONDS, () -> robot.lookup(".dialog-pane").queryAll().stream()
+                .anyMatch(pane -> pane != question && pane.isVisible()));
+        final DialogPane answer = robot.lookup(".dialog-pane").queryAll().stream().map(DialogPane.class::cast)
+                .filter(pane -> pane != question).findFirst().orElseThrow();
+        final String header = answer.getHeaderText();
+        robot.interact(() -> ((Button) answer.lookupButton(ButtonType.OK)).fire());
+        UiTestSupport.waitUntilIdle(controller);
+        return header;
+    }
+
+    // the other folder is loaded first - it is in the drop down then
+    private Path otherFolderInTheDropDown(FxRobot robot) throws IOException, TimeoutException {
+        final Path other = Files.createDirectories(dir.resolve("other"));
+        TestFiles.image(other, "x.jpg");
+        robot.interact(() -> controller.loadFolder(other, false));
+        UiTestSupport.waitUntilIdle(controller);
+        return other;
+    }
+
+    @Test
+    void failedSaveKeepsTheChanges(FxRobot robot) throws IOException, TimeoutException {
+        // plan 11 (minor of plan 8): saving throws - the changes stay and the other folder isn't opened
+        final Path other = otherFolderInTheDropDown(robot);
+        loadTwoImages(robot);
+        final MediaFile file = select(robot, "a.jpg");
+        edit(robot, Map.of(Field.CITY, "Bozen"));
+        try (ExifTool tool = new ExifTool(exifTool)) {
+            robot.interact(() -> controller.setWriter(new MetadataWriter(tool, new MetadataReader(tool)) {
+                @Override
+                public SaveResult save(List<MediaFile> files, IntConsumer progress) {
+                    throw new IllegalStateException("disk full");
+                }
+            }));
+
+            assertEquals("Saving failed", switchFolderAndSave(robot, other));
+        }
+
+        assertEquals("Saving failed", robot.lookup("#statusLabel").queryAs(Label.class).getText());
+        assertTrue(file.isChanged());
+        assertTrue(table(robot).getItems().contains(file));
+    }
+
+    @Test
+    void saveWithoutExifToolKeepsTheChanges(FxRobot robot) throws IOException, TimeoutException {
+        // plan 11 (minor of plan 8): "Save" in the question while ExifTool isn't usable
+        final Path other = otherFolderInTheDropDown(robot);
+        loadTwoImages(robot);
+        final MediaFile file = select(robot, "a.jpg");
+        edit(robot, Map.of(Field.CITY, "Bozen"));
+        GeoTaggerPreferences.EXIFTOOL_PATH.put(dir.resolve("missing.exe").toString());
+        robot.interact(() -> controller.applyExifTool());
+
+        assertEquals("Nothing saved", switchFolderAndSave(robot, other));
+
+        assertTrue(file.isChanged());
+        assertTrue(table(robot).getItems().contains(file));
     }
 
     @Test

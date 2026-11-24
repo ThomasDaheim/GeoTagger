@@ -54,26 +54,42 @@ public final class PlaceChoices {
     }
 
     /**
+     * "Use for all" without edits in the dialog - see {@link #forOtherGroup(Place, Place, List)}.
+     *
+     * @param chosen place chosen in the dialog
+     * @param candidates places near the other group, best answer first
+     * @return the choice with country and code of the matching candidate - or the best answer of the other group
+     */
+    public static Place forOtherGroup(Place chosen, List<NearbyPlace> candidates) {
+        return forOtherGroup(chosen, chosen, candidates);
+    }
+
+    /**
      * "Use for all": the choice applies to another group only if the chosen city is near it as well - same country code,
      * state and city name; a district of Barcelona never lands on photos from Rome, San Martino in Trentino not on
-     * photos from San Martino in Tuscany (plan 8).
+     * photos from San Martino in Tuscany (plan 8). Compared is the place selected in the list, as it came - the edited
+     * values are what the files get, an edited state mustn't stop "Use for all"; case doesn't matter (plan 11).
      *
-     * @param chosen place chosen (and maybe edited) in the dialog
+     * @param chosen place chosen and maybe edited in the dialog - what the files get
+     * @param selected the same place as it was selected in the list, without the edits
      * @param candidates places near the other group, best answer first
      * @return state, city and sublocation of the choice with country and code of the matching candidate - or the best
      * answer of the other group
      */
-    public static Place forOtherGroup(Place chosen, List<NearbyPlace> candidates) {
-        if (chosen.city() != null) {
+    public static Place forOtherGroup(Place chosen, Place selected, List<NearbyPlace> candidates) {
+        if (selected.city() != null) {
             for (NearbyPlace candidate : candidates) {
                 final Place place = candidate.place();
-                if (chosen.city().equals(place.city()) && Objects.equals(chosen.countryCode(), place.countryCode())
-                        && Objects.equals(chosen.state(), place.state())) {
-                    return new Place(candidate.place().countryCode(), candidate.place().country(), chosen.state(), chosen.city(),
-                            chosen.sublocation());
+                if (sameText(selected.city(), place.city()) && sameText(selected.countryCode(), place.countryCode())
+                        && sameText(selected.state(), place.state())) {
+                    return new Place(place.countryCode(), place.country(), chosen.state(), chosen.city(), chosen.sublocation());
                 }
             }
         }
         return candidates.get(0).place();
+    }
+
+    private static boolean sameText(String one, String other) {
+        return one == null ? other == null : one.equalsIgnoreCase(other);
     }
 }

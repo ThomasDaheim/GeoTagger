@@ -70,6 +70,8 @@ public enum GeoTaggerPreferences implements ITypedPreference {
     // tiles ESA has no SRTM1 file of (HTTP 404) with the day of the answer, e.g. "N43E008=2026-11-21;..." - see
     // EsaMissingTiles (plan 8)
     SRTM1_NOT_AT_ESA("srtm1NotAtEsa", "", String.class),
+    // tiles not even their SRTM3 block has (open sea), same format - see EsaMissingTiles (plan 11)
+    SRTM3_MISSING("srtm3Missing", "", String.class),
     SRTM_INTERPOLATION("srtmInterpolation", SrtmInterpolation.BILINEAR.name(), SrtmInterpolation.class),
     ORS_API_KEY("orsApiKey", "", String.class),
     // track sync dialog: the last used parameters - all but the camera zone, that comes from the files (user decision

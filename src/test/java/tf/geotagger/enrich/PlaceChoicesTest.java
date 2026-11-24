@@ -84,4 +84,24 @@ class PlaceChoicesTest {
         // the best answer of the other group, not the choice from Trentino
         assertEquals(tuscany.get(1).place(), PlaceChoices.forOtherGroup(chosen, List.of(tuscany.get(1), tuscany.get(0))));
     }
+
+    @Test
+    void editedRegionStillMatchesOtherGroups() {
+        // plan 11: the region was edited in the dialog - other groups are matched with the place chosen in the list,
+        // and get the edited values
+        final Place selected = BARCELONA.get(1).place();
+        final Place chosen = new Place("ES", "Spanien", "Catalunya", "Barcelona", "Sant Antoni");
+
+        assertEquals(chosen, PlaceChoices.forOtherGroup(chosen, selected, List.of(BARCELONA.get(1), BARCELONA.get(0))));
+        assertEquals(ROME.get(0).place(), PlaceChoices.forOtherGroup(chosen, selected, ROME));
+    }
+
+    @Test
+    void matchingIgnoresCase() {
+        final Place selected = new Place("es", "Spanien", "KATALONIEN", "barcelona", null);
+        final Place chosen = new Place("es", "Spanien", "Katalonien", "Barcelona", "Gràcia");
+
+        assertEquals(new Place("ES", "Spanien", "Katalonien", "Barcelona", "Gràcia"),
+                PlaceChoices.forOtherGroup(chosen, selected, BARCELONA));
+    }
 }
