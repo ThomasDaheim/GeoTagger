@@ -75,6 +75,8 @@ public class MapPane extends StackPane {
     private final List<Consumer<LeafletMapView>> pending = new ArrayList<>();
     // files of the markers shown last - the map reports marker ids
     private final Map<String, MediaFile> filesById = new HashMap<>();
+    // the file of the image info popup shown last - whether it's still open, the map knows (plan 11)
+    private MediaFile popupFile;
     private final ContextMenu contextMenu = new ContextMenu();
     private final MenuItem setPositionHere = new MenuItem();
     // plan 9: zoom, image info and select nearby
@@ -239,7 +241,24 @@ public class MapPane extends StackPane {
      * @param popup what the popup shows
      */
     void showPopup(MediaFile file, MapPopup popup) {
+        popupFile = file;
         withMap(view -> view.showPopup(MapMarkers.id(file), popup));
+    }
+
+    /**
+     * An open image info popup shows the current values of its file - e.g. after its marker was dragged or data was
+     * pasted; a file that left the list or lost its coordinates closes it (plan 11). Call after showFiles().
+     */
+    void refreshPopup() {
+        if (popupFile == null || mapView == null || !mapView.isPopupOpen()) {
+            return;
+        }
+        if (filesById.containsValue(popupFile) && popupFile.hasCoordinates()) {
+            showPopup(popupFile, popupContent.apply(popupFile));
+        } else {
+            mapView.closePopup();
+            popupFile = null;
+        }
     }
 
     /**

@@ -130,6 +130,29 @@ class ClipboardTextTest {
     }
 
     @Test
+    void invisibleCharactersFromWebPages() {
+        // plan 11: a BOM at the start, no-break spaces (also the narrow ones) as copied from web pages
+        for (String text : List.of("﻿45.535, 9.233", "45.535, 9.233", "45.535 9.233", "45,535 9,233",
+                "45.535, 9.233")) {
+            final Map<Field, Object> fields = ClipboardText.parse(text).orElseThrow(() -> new AssertionError(text));
+            assertEquals(45.535, (Double) fields.get(Field.LATITUDE), DELTA, text);
+            assertEquals(9.233, (Double) fields.get(Field.LONGITUDE), DELTA, text);
+        }
+        assertTrue(ClipboardText.parse("﻿" + ClipboardText.imageData(torno(), Map.of())).isPresent());
+    }
+
+    @Test
+    void problemNamesTheInvalidValue() {
+        // plan 11: not "no coordinates" when the coordinates are there
+        final String block = ClipboardText.imageData(torno(), Map.of()).replace("Altitude: 46.5", "Altitude: hoch");
+
+        assertEquals(Optional.empty(), ClipboardText.parse(block));
+        assertEquals("the image data block has an invalid value: Altitude", ClipboardText.problem(block));
+        assertEquals("the clipboard has no coordinates", ClipboardText.problem("Hallo"));
+        assertEquals("the clipboard has no coordinates", ClipboardText.problem(null));
+    }
+
+    @Test
     void otherTextGivesNothing() {
         // final review of plan 9: a single number with decimal comma isn't a pair - "46,5" isn't 46 / 5 in France
         for (String text : List.of("Hallo", "", "91, 10", "45.5", "1, 2, 3", "46,5", "48,137", "-33,5")) {

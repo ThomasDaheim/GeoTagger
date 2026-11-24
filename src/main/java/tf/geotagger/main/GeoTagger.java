@@ -72,6 +72,7 @@ import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.fxml.Initializable;
 import javafx.geometry.Insets;
+import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -617,6 +618,22 @@ public class GeoTagger implements Initializable {
             });
             return row;
         });
+        // Shift+F10 or the menu key: the table has the focus, not a row - the menu of the focused file at its row
+        // (plan 11)
+        mediaTable.addEventHandler(ContextMenuEvent.CONTEXT_MENU_REQUESTED, event -> {
+            final MediaFile focused = mediaTable.getFocusModel().getFocusedItem();
+            if (!event.isKeyboardTrigger() || focused == null) {
+                return;
+            }
+            final int index = mediaTable.getItems().indexOf(focused);
+            final Point2D at = mediaTable.lookupAll(".table-row-cell").stream()
+                    .filter(node -> node instanceof TableRow<?> row && row.getIndex() == index)
+                    .findFirst()
+                    .map(row -> row.localToScreen(20, row.getBoundsInLocal().getHeight()))
+                    .orElse(new Point2D(event.getScreenX(), event.getScreenY()));
+            fileMenuFor(focused).show(mediaTable, at.getX(), at.getY());
+            event.consume();
+        });
     }
 
     private static MenuItem menuItem(String id, String text) {
@@ -784,9 +801,10 @@ public class GeoTagger implements Initializable {
         if (busy || folder == null || targets.isEmpty()) {
             return;
         }
-        final Optional<Map<Field, Object>> values = ClipboardText.parse(Clipboard.getSystemClipboard().getString());
+        final String text = Clipboard.getSystemClipboard().getString();
+        final Optional<Map<Field, Object>> values = ClipboardText.parse(text);
         if (values.isEmpty()) {
-            showStatus("Nothing to paste - the clipboard has no coordinates");
+            showStatus("Nothing to paste - " + ClipboardText.problem(text));
             return;
         }
         final Map<MediaFile, Map<Field, Object>> changes = new LinkedHashMap<>();
@@ -1549,6 +1567,7 @@ public class GeoTagger implements Initializable {
         updateFilterCounts();
         updateButtons();
         mapPane.showFiles(files, selectedFiles());
+        mapPane.refreshPopup();
         updateStatus();
     }
 

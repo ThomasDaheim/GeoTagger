@@ -28,6 +28,7 @@ package tf.geotagger.main;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Menu;
@@ -47,6 +48,7 @@ import org.testfx.util.WaitForAsyncUtils;
 import tf.exiftool.ExifTool;
 import tf.geo.LatLon;
 import tf.geo.map.MapPopup;
+import tf.geotagger.edit.FieldText;
 import tf.geotagger.metadata.ExifToolTestSupport;
 import tf.geotagger.metadata.TestFiles;
 import tf.geotagger.model.MediaFile;
@@ -266,8 +268,7 @@ class GeoTaggerMapMenuUiTest {
         fire(robot, item(new LatLon(46.5, 11.5), "showImageInfoItem"));
         js("myMap.setView([46.55, 11.55], 10, {animate: false})");
 
-        final String id = MapMarkers.id(fileNamed(robot, "b.jpg")).replace("\\", "\\\\").replace("'", "\\'");
-        clickInMap("geoMarkers['" + id + "']._icon");
+        clickInMap(marker(fileNamed(robot, "b.jpg")) + "._icon");
 
         assertEquals(List.of("b.jpg"), selectedNames(robot));
         assertEquals(Boolean.TRUE, js("geoPopupOpen()"));
@@ -316,11 +317,41 @@ class GeoTaggerMapMenuUiTest {
         loadImages(robot, new double[] {46.5, 11.5}, new double[] {46.5 + 5 * METER, 11.5});
         selectOnly(robot);
         js("myMap.setView([46.5, 11.5], 10, {animate: false})");
+        // plan 11: the marker really is in a cluster right now
+        final String marker = marker(fileNamed(robot, "b.jpg"));
+        // the cluster plugin clusters after the zoom has ended
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
+                () -> Boolean.TRUE.equals(js("geoCluster.getVisibleParent(" + marker + ") !== " + marker)));
 
         robot.interact(() -> controller.mapPane().showPopup(fileNamed(robot, "b.jpg"),
                 new MapPopup("b.jpg", List.of(), List.of())));
 
         assertEquals(Boolean.TRUE, js("geoPopupOpen()"));
+    }
+
+    // the marker of a file in JavaScript
+    private static String marker(MediaFile file) {
+        return "geoMarkers['" + MapMarkers.id(file).replace("\\", "\\\\").replace("'", "\\'") + "']";
+    }
+
+    @Test
+    void popupShowsTheNewValues(FxRobot robot) throws TimeoutException {
+        // plan 11: dragging the marker of the popup's file moves the popup with its new coordinates; dragging another
+        // marker leaves the popup at its file
+        loadImages(robot, new double[] {46.5, 11.5}, new double[] {46.6, 11.6});
+        selectOnly(robot, "a.jpg");
+        fire(robot, item(new LatLon(46.5, 11.5), "showImageInfoItem"));
+
+        js(marker(fileNamed(robot, "a.jpg")) + ".setLatLng([46.55, 11.55]).fire('dragend')");
+        WaitForAsyncUtils.waitForFxEvents();
+
+        assertTrue(popupText().contains(FieldText.formatCoordinates(46.55, 11.55)), popupText());
+
+        js(marker(fileNamed(robot, "b.jpg")) + ".setLatLng([46.65, 11.65]).fire('dragend')");
+        WaitForAsyncUtils.waitForFxEvents();
+
+        assertEquals(Boolean.TRUE, js("geoPopupOpen()"));
+        assertTrue(popupText().contains("a.jpg") && popupText().contains(FieldText.formatCoordinates(46.55, 11.55)), popupText());
     }
 
     @Test

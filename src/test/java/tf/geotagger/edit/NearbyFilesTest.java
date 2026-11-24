@@ -68,7 +68,8 @@ class NearbyFilesTest {
     void labels() {
         assertEquals(List.of(1.0, 10.0, 50.0, 100.0, 500.0, 1000.0), NearbyFiles.RADII);
         assertEquals("Same position", NearbyFiles.label(1));
-        assertEquals("< 10 m", NearbyFiles.label(10));
-        assertEquals("< 1000 m", NearbyFiles.label(1000));
+        // plan 11: 10 m itself is within - "≤", not "<"
+        assertEquals("≤ 10 m", NearbyFiles.label(10));
+        assertEquals("≤ 1000 m", NearbyFiles.label(1000));
     }
 }

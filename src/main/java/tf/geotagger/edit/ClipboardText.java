@@ -50,6 +50,8 @@ public final class ClipboardText {
     private static final Pattern DOT_DECIMALS = Pattern.compile("(-?\\d+(?:\\.\\d+)?)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)");
     // one number with a decimal comma, e.g. "46,5" from the edit dialog - not a pair (final review of plan 9)
     private static final Pattern ONE_DECIMAL_COMMA = Pattern.compile("-?\\d+,\\d+");
+    // no-break space, figure space, narrow no-break space (plan 11)
+    private static final Pattern INVISIBLE_SPACES = Pattern.compile("[\\u00A0\\u2007\\u202F]");
 
     private ClipboardText() {
     }
@@ -101,28 +103,48 @@ public final class ClipboardText {
      * @return the values to set - empty if the text has no coordinates
      */
     public static Optional<Map<Field, Object>> parse(String text) {
-        if (text == null || text.isBlank()) {
+        final String clean = clean(text);
+        if (clean.isBlank()) {
             return Optional.empty();
         }
-        final List<String> lines = text.strip().lines().toList();
+        final List<String> lines = clean.strip().lines().toList();
         if (lines.get(0).trim().equals(HEADER)) {
             return block(lines);
         }
-        return plainCoordinates(text.trim());
+        return plainCoordinates(clean.trim());
+    }
+
+    // copied from web pages: a BOM at the start, no-break spaces - also the narrow ones (plan 11)
+    private static String clean(String text) {
+        return text == null ? "" : INVISIBLE_SPACES.matcher(text.replace("﻿", "")).replaceAll(" ");
+    }
+
+    /**
+     * Why there is nothing to paste - for the status line (plan 11).
+     *
+     * @param text text of the clipboard, may be null
+     * @return e.g. "the clipboard has no coordinates" or "the image data block has an invalid value: Altitude"
+     */
+    public static String problem(String text) {
+        final List<String> lines = clean(text).strip().lines().toList();
+        if (!lines.isEmpty() && lines.get(0).trim().equals(HEADER)) {
+            final Map<String, String> values = blockValues(lines);
+            if (plainCoordinates(values.getOrDefault(COORDINATES, "")).isPresent()) {
+                for (Map.Entry<Field, String> label : LABELS.entrySet()) {
+                    try {
+                        FieldText.parse(label.getKey(), values.getOrDefault(label.getValue(), ""));
+                    } catch (IllegalArgumentException ex) {
+                        return "the image data block has an invalid value: " + label.getValue();
+                    }
+                }
+            }
+        }
+        return "the clipboard has no coordinates";
     }
 
     // the lines of the block up to the first empty one
     private static Optional<Map<Field, Object>> block(List<String> lines) {
-        final Map<String, String> values = new HashMap<>();
-        for (String line : lines.subList(1, lines.size())) {
-            if (line.isBlank()) {
-                break;
-            }
-            final int colon = line.indexOf(':');
-            if (colon > 0) {
-                values.put(line.substring(0, colon).trim(), line.substring(colon + 1).trim());
-            }
-        }
+        final Map<String, String> values = blockValues(lines);
         final Optional<Map<Field, Object>> coordinates = plainCoordinates(values.getOrDefault(COORDINATES, ""));
         if (coordinates.isEmpty()) {
             // e.g. the data of a file without coordinates - nothing to paste, nothing deleted
@@ -136,6 +158,21 @@ public final class ClipboardText {
             return Optional.empty();
         }
         return Optional.of(fields);
+    }
+
+    // label to value of the block's lines up to the first empty one
+    private static Map<String, String> blockValues(List<String> lines) {
+        final Map<String, String> values = new HashMap<>();
+        for (String line : lines.subList(1, lines.size())) {
+            if (line.isBlank()) {
+                break;
+            }
+            final int colon = line.indexOf(':');
+            if (colon > 0) {
+                values.put(line.substring(0, colon).trim(), line.substring(colon + 1).trim());
+            }
+        }
+        return values;
     }
 
     // "45.535, 9.233", "45.535 9.233", "45.535;9.233", decimal commas without a comma between, degrees as in the list

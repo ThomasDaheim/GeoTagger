@@ -28,7 +28,9 @@ package tf.geotagger.main;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import javafx.scene.control.ContextMenu;
@@ -36,8 +38,12 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableView;
+import javafx.event.Event;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.ContextMenuEvent;
+import javafx.scene.input.DataFormat;
+import javafx.scene.input.PickResult;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -77,7 +83,7 @@ class GeoTaggerContextMenuUiTest {
 
     private GeoTaggerManager manager;
     private GeoTagger controller;
-    private String clipboardBefore;
+    private final Map<DataFormat, Object> clipboardBefore = new HashMap<>();
     private final List<Path> shown = new ArrayList<>();
     private final List<Path> opened = new ArrayList<>();
 
@@ -92,16 +98,28 @@ class GeoTaggerContextMenuUiTest {
         manager = UiTestSupport.start(stage);
         controller = manager.controller();
         controller.setDesktopActions(shown::add, opened::add);
-        clipboardBefore = Clipboard.getSystemClipboard().getString();
+        // plan 11: everything the clipboard holds, not only text - e.g. an image or files copied in Explorer
+        final Clipboard clipboard = Clipboard.getSystemClipboard();
+        for (DataFormat format : clipboard.getContentTypes()) {
+            final Object content = clipboard.getContent(format);
+            if (content != null) {
+                clipboardBefore.put(format, content);
+            }
+        }
     }
 
     @AfterEach
     void restoreClipboard() {
         WaitForAsyncUtils.waitFor(WaitForAsyncUtils.asyncFx(() -> {
-            if (clipboardBefore != null) {
+            if (!clipboardBefore.isEmpty()) {
                 final ClipboardContent content = new ClipboardContent();
-                content.putString(clipboardBefore);
-                Clipboard.getSystemClipboard().setContent(content);
+                content.putAll(clipboardBefore);
+                if (!Clipboard.getSystemClipboard().setContent(content) && clipboardBefore.containsKey(DataFormat.PLAIN_TEXT)) {
+                    // a format the system doesn't take back - at least the text
+                    final ClipboardContent text = new ClipboardContent();
+                    text.putString((String) clipboardBefore.get(DataFormat.PLAIN_TEXT));
+                    Clipboard.getSystemClipboard().setContent(text);
+                }
             }
             return null;
         }));
@@ -157,13 +175,22 @@ class GeoTaggerContextMenuUiTest {
         return find(menu.getItems(), id);
     }
 
+    // plan 11: a wrong id is a clear failure, not a NullPointerException later
     private static MenuItem find(List<MenuItem> items, String id) {
+        final MenuItem item = findOrNull(items, id);
+        if (item == null) {
+            throw new AssertionError("No menu item " + id);
+        }
+        return item;
+    }
+
+    private static MenuItem findOrNull(List<MenuItem> items, String id) {
         for (MenuItem item : items) {
             if (id.equals(item.getId())) {
                 return item;
             }
             if (item instanceof Menu menu) {
-                final MenuItem inner = find(menu.getItems(), id);
+                final MenuItem inner = findOrNull(menu.getItems(), id);
                 if (inner != null) {
                     return inner;
                 }
@@ -302,6 +329,44 @@ class GeoTaggerContextMenuUiTest {
 
         assertEquals("Nothing to paste - the clipboard has no coordinates", status(robot));
         assertTrue(robot.lookup("#undoButton").queryButton().isDisable());
+    }
+
+    @Test
+    void pasteOfABlockWithAnInvalidValueSaysWhich(FxRobot robot) throws TimeoutException {
+        // plan 11: the coordinates are there - the message names the value that can't be read
+        loadThreeImages(robot);
+        setClipboard("GeoTagger\nCoordinates: 46.5, 11.5\nAltitude: hoch\n");
+        selectOnly(robot, "b.jpg");
+
+        fire(robot, item(robot, "b.jpg", "pasteDataItem"));
+
+        assertEquals("Nothing to paste - the image data block has an invalid value: Altitude", status(robot));
+    }
+
+    @Test
+    void keyboardOpensTheContextMenu(FxRobot robot) throws TimeoutException {
+        // plan 11: Shift+F10 or the menu key - the menu of the focused file
+        loadThreeImages(robot);
+        final TableView<MediaFile> table = table(robot);
+        final ContextMenu menu = WaitForAsyncUtils.waitFor(WaitForAsyncUtils.asyncFx(() -> controller.fileMenuFor(fileNamed(robot, "a.jpg"))));
+        final MenuItem copy = find(menu.getItems(), "copyCoordinatesItem");
+        assertFalse(copy.isDisable());
+
+        robot.interact(() -> {
+            table.getSelectionModel().clearAndSelect(table.getItems().indexOf(fileNamed(robot, "b.jpg")));
+            table.requestFocus();
+            Event.fireEvent(table, new ContextMenuEvent(ContextMenuEvent.CONTEXT_MENU_REQUESTED, 10, 10, 0, 0, true,
+                    new PickResult(table, 10, 10)));
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+
+        try {
+            assertTrue(menu.isShowing());
+            // b.jpg has no coordinates
+            assertTrue(copy.isDisable());
+        } finally {
+            robot.interact(menu::hide);
+        }
     }
 
     @Test

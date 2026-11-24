@@ -56,9 +56,10 @@ public final class NearbyFiles {
 
     /**
      * @param meters one of RADII
-     * @return the text of the menu item or link, e.g. "Same position" or "&lt; 10 m"
+     * @return the text of the menu item or link, e.g. "Same position" or "≤ 10 m" - within() includes the radius
+     * (plan 11)
      */
     public static String label(double meters) {
-        return meters <= 1 ? "Same position" : "< " + Math.round(meters) + " m";
+        return meters <= 1 ? "Same position" : "≤ " + Math.round(meters) + " m";
     }
 }
