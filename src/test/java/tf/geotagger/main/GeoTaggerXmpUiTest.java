@@ -27,6 +27,7 @@ package tf.geotagger.main;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -78,6 +79,51 @@ class GeoTaggerXmpUiTest {
         UiTestSupport.preparePreferences(exifTool);
         manager = UiTestSupport.start(stage);
         controller = manager.controller();
+        // the warning is a modal dialog - collected here instead (plan 11b)
+        controller.setXmpWarning(warnings::add);
+    }
+
+    private final List<String> warnings = new ArrayList<>();
+
+    @Test
+    void missingValuesFromTheXmpAreWarned(FxRobot robot) throws TimeoutException {
+        // plan 11b (I4): e.g. coordinates deleted in GeoTagger come back from the .xmp - not without a word
+        loadFileWithXmp(robot);
+
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertTrue(warnings.get(0).contains("a.jpg") && warnings.get(0).contains("Ctrl+Z"), warnings.get(0));
+    }
+
+    @Test
+    void contradictionIsWarned(FxRobot robot) throws TimeoutException {
+        final Path file = TestFiles.image(dir, "b.jpg");
+        try (ExifTool tool = new ExifTool(exifTool)) {
+            tool.execute(List.of("-overwrite_original", "-GPS:GPSLatitude#=48.1", "-GPS:GPSLatitudeRef#=N",
+                    "-GPS:GPSLongitude#=11.6", "-GPS:GPSLongitudeRef#=E", file.toString()));
+            tool.execute(List.of("-XMP-exif:GPSLatitude#=46.5", "-XMP-exif:GPSLongitude#=11.5", "-o",
+                    dir.resolve("b.xmp").toString()));
+        }
+
+        robot.interact(() -> controller.loadFolder(dir, false));
+        UiTestSupport.waitUntilIdle(controller);
+
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertTrue(warnings.get(0).contains("b.jpg") && warnings.get(0).contains("other values"), warnings.get(0));
+        assertFalse(table(robot).getItems().get(0).isChanged());
+    }
+
+    @Test
+    void noWarningWithoutXmp(FxRobot robot) throws TimeoutException {
+        TestFiles.image(dir, "c.jpg");
+
+        robot.interact(() -> controller.loadFolder(dir, false));
+        UiTestSupport.waitUntilIdle(controller);
+
+        assertTrue(warnings.isEmpty(), warnings.toString());
+    }
+
+    private static TableView<MediaFile> table(FxRobot robot) {
+        return robot.lookup("#mediaTable").queryTableView();
     }
 
     @Stop

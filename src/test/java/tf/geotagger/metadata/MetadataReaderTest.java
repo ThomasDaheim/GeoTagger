@@ -33,6 +33,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
@@ -365,6 +366,29 @@ class MetadataReaderTest {
 
         assertTrue(media.get(0).original().xmpValues().isEmpty(), media.get(0).original().xmpValues().toString());
         assertEquals(Map.of(Field.ALTITUDE, 520.0, Field.CITY, "München"), media.get(1).original().xmpValues());
+    }
+
+    @Test
+    void xmpConflictsAreReported() {
+        // plan 11b (I4 of the review of plan 11): file and .xmp disagree - reported for a warning, the file's values stay
+        final Path differ = TestFiles.image(dir, "differ.jpg");
+        final Path agree = TestFiles.image(dir, "agree.jpg");
+        for (Path file : List.of(differ, agree)) {
+            exifTool.execute(List.of("-overwrite_original", "-GPS:GPSLatitude#=48.1", "-GPS:GPSLatitudeRef#=N",
+                    "-GPS:GPSLongitude#=11.6", "-GPS:GPSLongitudeRef#=E", "-GPS:GPSAltitude#=500", "-GPS:GPSAltitudeRef#=0",
+                    "-XMP-photoshop:City=Bozen", file.toString()));
+        }
+        xmp(dir.resolve("differ.xmp"), "-XMP-exif:GPSLatitude#=46.5", "-XMP-exif:GPSLongitude#=11.5",
+                "-XMP-exif:GPSAltitude#=520", "-XMP-photoshop:City=Meran");
+        // within 50 m, within 1 m, city only in another case: the same
+        xmp(dir.resolve("agree.xmp"), "-XMP-exif:GPSLatitude#=48.1001", "-XMP-exif:GPSLongitude#=11.6",
+                "-XMP-exif:GPSAltitude#=500.4", "-XMP-photoshop:City=BOZEN");
+
+        final List<MediaFile> media = reader.read(List.of(differ, agree));
+
+        assertEquals(Set.of(Field.LATITUDE, Field.LONGITUDE, Field.ALTITUDE, Field.CITY), media.get(0).original().xmpConflicts());
+        assertEquals(48.1, media.get(0).latitude(), 1e-6);
+        assertTrue(media.get(1).original().xmpConflicts().isEmpty());
     }
 
     @Test

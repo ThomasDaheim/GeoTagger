@@ -85,6 +85,7 @@ Die konkrete Tag-Zuordnung je Format liegt gekapselt im Paket `metadata` und wir
 - Diese Werte sind nach dem Laden ungespeicherte Änderungen in einem Undo-Schritt „Values from .xmp“; die Statuszeile meldet `<n> files got values from their .xmp - save to write them into the files`. Erst „Save“ schreibt sie in die Dateien.
 - Kameradaten und Bewertung der `.xmp` füllen nur Lücken (Bewertung 0 zählt als Lücke); die Dateigröße bleibt die der Datei.
 - Bei Sidecar-Formaten (AVI, MTS) ist `<Name>.xmp` der einzige Speicher, dort gewinnen ihre Werte wie bisher.
+- **Warnung bei Widerspruch (Plan 11b, Entscheidung vom 25.11.2026):** Nach dem Laden kommt ein Dialog „Values of .xmp files“, wenn Werte aus `.xmp`-Dateien übernommen wurden (auch Werte, die in GeoTagger gelöscht wurden, kommen so zurück) oder wenn eine `.xmp` andere Werte hat als ihre Datei (Koordinaten mehr als 50 m auseinander, Höhe mehr als 1 m, Ort anders als nur in Groß-/Kleinschreibung). Er nennt je Fall die Zahl und bis zu 10 Dateien. Die Werte der Datei bleiben; ob GeoTagger die `.xmp` mitschreibt oder löscht, klärt ein späterer Durchgang.
 
 ### Schreibregeln
 

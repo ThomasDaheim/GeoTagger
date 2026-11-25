@@ -325,6 +325,9 @@ public class GeoTagger implements Initializable {
     });
     // the hint after loading that files got values from their .xmp - null if none did (plan 11)
     private String xmpMessage;
+    // warns after loading when .xmp files and files disagree (plan 11b) - UI tests collect the text instead
+    private Consumer<String> xmpWarning = text -> ShowAlerts.getInstance().showAlert(Alert.AlertType.WARNING,
+            GeoTaggerManager.TITLE, "Values of .xmp files", text);
     // lens names from the maker notes after loading - in the background, the window isn't busy meanwhile (plan 11)
     private final ExecutorService lensReader = Executors.newSingleThreadExecutor(runnable -> {
         final Thread thread = new Thread(runnable, "GeoTagger-lens");
@@ -679,6 +682,14 @@ public class GeoTagger implements Initializable {
         pasteDataItem.setText("Paste data to " + selected + (selected == 1 ? " file" : " files"));
         pasteDataItem.setDisable(busy || folder == null || selected == 0);
         return fileMenu;
+    }
+
+    /**
+     * @param warning shows the warning about the values of .xmp files after loading - for UI tests, the default is a
+     * dialog (plan 11b)
+     */
+    void setXmpWarning(Consumer<String> warning) {
+        xmpWarning = Objects.requireNonNull(warning);
     }
 
     /**
@@ -1815,6 +1826,33 @@ public class GeoTagger implements Initializable {
             xmpMessage = changes.size() + " files got values from their .xmp - save to write them into the files";
             showStatus(xmpMessage);
         }
+        final List<MediaFile> conflicting = files.stream().filter(file -> !file.original().xmpConflicts().isEmpty()).toList();
+        if (!changes.isEmpty() || !conflicting.isEmpty()) {
+            xmpWarning.accept(xmpWarningText(List.copyOf(changes.keySet()), conflicting));
+        }
+    }
+
+    // plan 11b (I4 of the review of plan 11): file and .xmp disagree - values deleted in GeoTagger come back from the
+    // .xmp, or the .xmp has other values; not without a word. Writing or deleting the .xmp is decided later
+    private String xmpWarningText(List<MediaFile> taken, List<MediaFile> conflicting) {
+        final StringBuilder text = new StringBuilder();
+        if (!taken.isEmpty()) {
+            text.append(taken.size()).append(" files get values from their .xmp that the files themselves don't have - ")
+                    .append("they are unsaved changes now: \"Save\" writes them into the files, Ctrl+Z takes them back. ")
+                    .append("If you deleted these values in GeoTagger before, the .xmp still has them.\n")
+                    .append(fileNames(taken)).append('\n');
+        }
+        if (!conflicting.isEmpty()) {
+            text.append(conflicting.size()).append(" files have other values in their .xmp than in the file - the values ")
+                    .append("of the files are kept.\n").append(fileNames(conflicting));
+        }
+        return text.toString().strip();
+    }
+
+    // up to 10 names, one per line
+    private String fileNames(List<MediaFile> list) {
+        final String names = list.stream().limit(10).map(file -> "  " + displayName(file)).collect(Collectors.joining("\n"));
+        return list.size() > 10 ? names + "\n  ... and " + (list.size() - 10) + " more" : names;
     }
 
     @FXML

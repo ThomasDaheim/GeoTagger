@@ -34,12 +34,14 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -71,6 +73,8 @@ public class MetadataReader {
     // an .xmp with coordinates this close to those of the file means the same position - more is a photo moved in
     // another program (final review of plan 11)
     static final double XMP_SAME_POSITION_METERS = 50;
+    // altitudes of file and .xmp this close are the same - rounding of other programs (plan 11b)
+    static final double XMP_SAME_ALTITUDE_METERS = 1;
 
     private final ExifTool exifTool;
     // null: only exifTool reads
@@ -293,6 +297,7 @@ public class MetadataReader {
             final PhotoInfo xmpInfo = MetadataParser.photoInfo(xmpEntry);
             PhotoInfo info = MetadataParser.photoInfo(entry).withGapsFrom(xmpInfo);
             final Map<Field, Object> offered;
+            final Set<Field> conflicts;
             if (profile == FormatProfile.SIDECAR) {
                 // the .xmp is the only store of these formats - it wins, also with its rating (plan 10)
                 values.putAll(xmpValues);
@@ -300,13 +305,45 @@ public class MetadataReader {
                     info = info.withRating(xmpInfo.rating());
                 }
                 offered = Map.of();
+                conflicts = Set.of();
             } else {
                 offered = missingValues(values, xmpValues);
+                conflicts = conflicts(values, xmpValues);
             }
-            final Snapshot snapshot = new Snapshot(MetadataParser.captureTime(entry), lastModified(file), values, info, offered);
+            final Snapshot snapshot = new Snapshot(MetadataParser.captureTime(entry), lastModified(file), values, info, offered, conflicts);
             files.add(new MediaFile(file, profile.mediaType(), snapshot));
         }
         return files;
+    }
+
+    /**
+     * Where file and .xmp disagree (plan 11b, I4 of the review of plan 11): coordinates more than
+     * XMP_SAME_POSITION_METERS apart, altitudes more than XMP_SAME_ALTITUDE_METERS apart, place fields that differ other
+     * than in case. The file's values are kept, the user is warned.
+     *
+     * @param file values of the file itself
+     * @param xmp values of its .xmp
+     * @return the fields in which both have a value and disagree
+     */
+    private static Set<Field> conflicts(Map<Field, Object> file, Map<Field, Object> xmp) {
+        final Set<Field> conflicts = EnumSet.noneOf(Field.class);
+        if (file.containsKey(Field.LATITUDE) && file.containsKey(Field.LONGITUDE) && xmp.containsKey(Field.LATITUDE)
+                && xmp.containsKey(Field.LONGITUDE)
+                && new LatLon((Double) file.get(Field.LATITUDE), (Double) file.get(Field.LONGITUDE)).distanceTo(
+                        new LatLon((Double) xmp.get(Field.LATITUDE), (Double) xmp.get(Field.LONGITUDE))) > XMP_SAME_POSITION_METERS) {
+            conflicts.add(Field.LATITUDE);
+            conflicts.add(Field.LONGITUDE);
+        }
+        if (file.containsKey(Field.ALTITUDE) && xmp.containsKey(Field.ALTITUDE)
+                && Math.abs((Double) file.get(Field.ALTITUDE) - (Double) xmp.get(Field.ALTITUDE)) > XMP_SAME_ALTITUDE_METERS) {
+            conflicts.add(Field.ALTITUDE);
+        }
+        for (Field field : Field.PLACE_FIELDS) {
+            if (file.containsKey(field) && xmp.containsKey(field) && !file.get(field).toString().equalsIgnoreCase(xmp.get(field).toString())) {
+                conflicts.add(field);
+            }
+        }
+        return conflicts;
     }
 
     private static Optional<Path> xmpFileOf(Path file) {

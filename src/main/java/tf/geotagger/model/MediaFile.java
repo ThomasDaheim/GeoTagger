@@ -79,7 +79,7 @@ public final class MediaFile {
      */
     public void setLens(String lens) {
         original = new Snapshot(original.captureTime(), original.lastModified(), original.values(),
-                original.info().withLens(lens), original.xmpValues());
+                original.info().withLens(lens), original.xmpValues(), original.xmpConflicts());
     }
 
     public Object value(Field field) {
@@ -156,7 +156,7 @@ public final class MediaFile {
         // read with -fast2 the lens of the maker notes is missing - GeoTagger never writes it, so it is still right (plan 11)
         final String lens = original.info().lens();
         original = fresh.info().lens() != null || lens == null ? fresh
-                : new Snapshot(fresh.captureTime(), fresh.lastModified(), fresh.values(), fresh.info().withLens(lens), fresh.xmpValues());
+                : new Snapshot(fresh.captureTime(), fresh.lastModified(), fresh.values(), fresh.info().withLens(lens), fresh.xmpValues(), fresh.xmpConflicts());
         pending.clear();
     }
 
