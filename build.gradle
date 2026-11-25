@@ -13,6 +13,8 @@
 //   gradlew build  -> compile + test
 //   gradlew run    -> start GeoTagger
 //   gradlew uiTest -> UI tests (TestFX) - opens windows, keep hands off mouse and keyboard
+//   gradlew build uiTest -PuiTests=<class>,... -> unit tests and some UI tests in one call; a failed UI test is
+//                      repeated once (test-retry) and listed as flaky
 //
 // How JavaFX is wired - same approach as GPXEditor (GeoTagger is non-modular, i.e. runs from the classpath)
 //   - compile: JavaFX jars on the classpath are sufficient
@@ -27,6 +29,8 @@ plugins {
     id 'java'
     id 'application'
     id 'com.google.osdetector' version '1.7.3'
+    // a UI test that fails is repeated once in the same run - a click lost while the PC is in use (plan 11b)
+    id 'org.gradle.test-retry' version '1.6.4'
 }
 
 group = 'tf.GeoTagger'
@@ -227,6 +231,10 @@ tasks.named('test', Test) {
     }
 }
 
+// gradlew build uiTest -PuiTests=<class>[,<class>.<method>...] - unit tests and some UI tests in one call (plan 11b);
+// "--tests" would filter the unit tests as well
+def uiTestFilter = providers.gradleProperty('uiTests').map { it.split(',').collect { it.trim() }.findAll { !it.isEmpty() } }
+
 tasks.register('uiTest', Test) {
     description = 'Runs the UI tests - opens windows, keep hands off mouse and keyboard.'
     group = 'verification'
@@ -235,5 +243,12 @@ tasks.register('uiTest', Test) {
     useJUnitPlatform {
         includeTags 'UI'
         excludeEngines 'junit-platform-suite'
+    }
+    uiTestFilter.getOrElse([]).each { filter.includeTestsMatching(it) }
+    // a test passing in the second attempt makes the run green - it is listed in the report as flaky (plan 11b)
+    retry {
+        maxRetries = 1
+        maxFailures = 5
+        failOnPassedAfterRetry = false
     }
 }
