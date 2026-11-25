@@ -48,6 +48,7 @@ Wie Plan 11; die Tests bleiben fachlich gleich. Ein Test wird nur umgebaut, nich
 - Probe mit `GeoTaggerMapMenuUiTest` (WebView/Leaflet) und `GeoTaggerEditUiTest`.
 - Läuft beides: Bericht mit Zeiten, `uiTest` bleibt wie es ist, Umstellung entscheidet der Nutzer. Läuft es nicht: Befund ins Ledger, wieder entfernen.
 - Commit nur bei Erfolg: `"uiTestHeadless: UI tests with Monocle"`
+- **Ergebnis und Nutzerentscheidung (25.11.2026):** Der Versuch lief erfolgreich: alle UI-Tests grün, 282 s statt 507 s für die volle Suite, kein Wackler. Danach wurde `uiTest` zum Lauf ohne Bildschirm, der bisherige Lauf heißt `uiTestScreen` und läuft einmal pro Plan vor der manuellen Prüfung.
 
 ### Task 4: Warnung bei Widerspruch Datei / `.xmp` (I4)
 

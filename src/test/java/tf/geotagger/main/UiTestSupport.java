@@ -52,7 +52,7 @@ final class UiTestSupport {
     private static final String TEST_NODE = "tf/geotagger/test";
 
     static {
-        // uiTestHeadless (plan 11b): test JVMs running at the same time need their own preferences - set before
+        // uiTest without screen (plan 11b): test JVMs running at the same time need their own preferences - set before
         // GeoTaggerPreferences reads the node
         if (Boolean.getBoolean("geotagger.preferences.perWorker") && TEST_NODE.equals(System.getProperty("geotagger.preferences"))) {
             System.setProperty("geotagger.preferences", TEST_NODE + "/worker" + System.getProperty("org.gradle.test.worker", "0"));

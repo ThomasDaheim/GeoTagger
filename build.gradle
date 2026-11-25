@@ -12,9 +12,7 @@
 // Main tasks
 //   gradlew build  -> compile + test
 //   gradlew run    -> start GeoTagger
-//   gradlew uiTest -> UI tests (TestFX) - opens windows, keep hands off mouse and keyboard
-//   gradlew build uiTest -PuiTests=<class>,... -> unit tests and some UI tests in one call; a failed UI test is
-//                      repeated once (test-retry) and listed as flaky
+//   gradlew uiTest -> UI tests (TestFX) without screen; uiTestScreen on the screen - see the section "Tests" below
 //
 // How JavaFX is wired - same approach as GPXEditor (GeoTagger is non-modular, i.e. runs from the classpath)
 //   - compile: JavaFX jars on the classpath are sufficient
@@ -197,14 +195,20 @@ tasks.named('build') {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Tests - see docs/superpowers/plans/2026-11-05-plan-ui-test-geruest.md
+// Tests - see docs/superpowers/plans/2026-11-05-plan-ui-test-geruest.md and plan 11b
 //   gradlew test                      -> all tests without @Tag("UI") - fast, no windows
-//   gradlew uiTest                    -> only @Tag("UI") - opens windows, the robot moves the mouse: hands off!
-//   gradlew test --tests <class>      -> exactly that class or suite (e.g. from NetBeans), UI tests included
+//   gradlew uiTest                    -> only @Tag("UI"), without screen (Monocle): nothing to see, the PC can be used
+//                                        meanwhile, 3 test JVMs at once - all UI tests in ~4.5 min
+//   gradlew uiTestScreen              -> the same on the screen - opens windows, the robot moves the mouse: hands off!
+//                                        once per plan before the manual check (layout, focus, Windows scaling)
+//   gradlew build uiTest -PuiTests=<class>[,<class>.<method>...] -> unit tests and some UI tests in one call
+//   gradlew test --tests <class>      -> exactly that class or suite (e.g. from NetBeans), UI tests included, on screen
 //   suites for NetBeans: tf.geotagger.testsuites.NonUITests / UITests
+//   a failed UI test is repeated once in the same run (test-retry) and listed as flaky in the report
 // ---------------------------------------------------------------------------------------------------------------------
 // with --tests (a single class or suite) everything selected runs; without it the UI tests and the suites are left out
-// - otherwise the suites would run all tests a second time
+// - otherwise the suites would run all tests a second time. "--tests" after uiTest filters only uiTest, but it makes
+// the task test run all tests incl. the UI ones as well - use -PuiTests with build
 def testsFiltered = gradle.startParameter.taskRequests.any { it.args.contains('--tests') }
 // TestFX reads the application parameters via JavaFX internals
 def testJvmFlags = jvmFlags + ['--add-opens', 'javafx.graphics/com.sun.javafx.application=ALL-UNNAMED']
@@ -231,9 +235,32 @@ tasks.named('test', Test) {
     }
 }
 
-// UI tests without screen (plan 11b, task 3): Monocle headless, glass robot instead of AWT - nothing on the screen, the
-// PC can be used meanwhile, and 3 test JVMs run at once: all 150 UI tests in ~270 s instead of ~500 s, no flaky test
-// (25.11.2026). gradlew uiTestHeadless [-PuiTests=...] [-PuiForks=n]; uiTest stays the run on the screen
+// -PuiTests=<class>[,<class>.<method>...] for uiTest and uiTestScreen
+def uiTestFilter = providers.gradleProperty('uiTests').map { it.split(',').collect { it.trim() }.findAll { !it.isEmpty() } }
+
+// what both UI test tasks have in common
+def configureUiTests = { Test task ->
+    task.group = 'verification'
+    task.testClassesDirs = sourceSets.test.output.classesDirs
+    task.classpath = sourceSets.test.runtimeClasspath
+    task.useJUnitPlatform {
+        includeTags 'UI'
+        excludeEngines 'junit-platform-suite'
+    }
+    uiTestFilter.getOrElse([]).each { task.filter.includeTestsMatching(it) }
+    // with the configuration cache Gradle runs tasks of one project in parallel - the unit tests and the UI tests share
+    // the preferences node tf/geotagger/test, the unit tests come first (final review of plan 11b)
+    task.mustRunAfter 'test'
+    // a test passing in the second attempt makes the run green - it is listed in the report as flaky (plan 11b)
+    task.retry {
+        maxRetries = 1
+        maxFailures = 5
+        failOnPassedAfterRetry = false
+    }
+}
+
+// UI tests without screen (plan 11b): Monocle headless, glass robot instead of AWT - TestFX's Monocle 21.0.2 patched into
+// javafx.graphics of JavaFX 25 (not officially supported: after a JavaFX update use uiTestScreen until it works again)
 configurations {
     monocle
 }
@@ -250,20 +277,10 @@ abstract class PatchModuleArgumentProvider implements CommandLineArgumentProvide
         return ['--patch-module', 'javafx.graphics=' + patch.asPath]
     }
 }
-tasks.register('uiTestHeadless', Test) {
+tasks.register('uiTest', Test) {
     description = 'Runs the UI tests without screen (Monocle) - 3 test JVMs at once, the PC can be used meanwhile.'
-    group = 'verification'
-    testClassesDirs = sourceSets.test.output.classesDirs
-    classpath = sourceSets.test.runtimeClasspath
-    useJUnitPlatform {
-        includeTags 'UI'
-        excludeEngines 'junit-platform-suite'
-    }
-    providers.gradleProperty('uiTests').map { it.split(',').collect { it.trim() }.findAll { !it.isEmpty() } }
-            .getOrElse([]).each { filter.includeTestsMatching(it) }
+    configureUiTests(it)
     jvmArgumentProviders.add(objects.newInstance(PatchModuleArgumentProvider).tap { patch.from(configurations.monocle) })
-    // the unit tests first - see uiTest (final review of plan 11b)
-    mustRunAfter 'test'
     jvmArgs '--add-exports', 'javafx.graphics/com.sun.glass.ui.monocle=ALL-UNNAMED',
             '--add-exports', 'javafx.graphics/com.sun.glass.ui=ALL-UNNAMED',
             '--add-opens', 'javafx.graphics/com.sun.glass.ui=ALL-UNNAMED',
@@ -273,42 +290,16 @@ tasks.register('uiTestHeadless', Test) {
     systemProperty 'testfx.headless', 'true'
     systemProperty 'glass.platform', 'Monocle'
     systemProperty 'monocle.platform', 'Headless'
-    // the window of GeoTagger is larger than the default screen of 1280 x 800
-    systemProperty 'headless.geometry', '1920x1200-32'
-    // no shared screen: several test JVMs at once, each with its own preferences node
-    maxParallelForks = providers.gradleProperty('uiForks').map { it as int }.getOrElse(3)
-    systemProperty 'geotagger.preferences.perWorker', 'true'
-    retry {
-        maxRetries = 1
-        maxFailures = 5
-        failOnPassedAfterRetry = false
-    }
     systemProperty 'prism.order', 'sw'
     systemProperty 'prism.text', 't2k'
+    // the window of GeoTagger is larger than the default screen of 1280 x 800
+    systemProperty 'headless.geometry', '1920x1200-32'
+    // no shared screen: several test JVMs at once, each with its own preferences node (UiTestSupport) - 4 were slower
+    maxParallelForks = providers.gradleProperty('uiForks').map { it as int }.getOrElse(3)
+    systemProperty 'geotagger.preferences.perWorker', 'true'
 }
 
-// gradlew build uiTest -PuiTests=<class>[,<class>.<method>...] - unit tests and some UI tests in one call (plan 11b);
-// "--tests" after uiTest filters only uiTest, but it also makes the task test run all tests incl. the UI ones (see
-// testsFiltered) - don't mix it with build
-def uiTestFilter = providers.gradleProperty('uiTests').map { it.split(',').collect { it.trim() }.findAll { !it.isEmpty() } }
-
-tasks.register('uiTest', Test) {
-    description = 'Runs the UI tests - opens windows, keep hands off mouse and keyboard.'
-    group = 'verification'
-    testClassesDirs = sourceSets.test.output.classesDirs
-    classpath = sourceSets.test.runtimeClasspath
-    useJUnitPlatform {
-        includeTags 'UI'
-        excludeEngines 'junit-platform-suite'
-    }
-    uiTestFilter.getOrElse([]).each { filter.includeTestsMatching(it) }
-    // with the configuration cache Gradle runs tasks of one project in parallel - the unit tests and the UI tests share
-    // the preferences node tf/geotagger/test, the unit tests come first (final review of plan 11b)
-    mustRunAfter 'test'
-    // a test passing in the second attempt makes the run green - it is listed in the report as flaky (plan 11b)
-    retry {
-        maxRetries = 1
-        maxFailures = 5
-        failOnPassedAfterRetry = false
-    }
+tasks.register('uiTestScreen', Test) {
+    description = 'Runs the UI tests on the screen - opens windows, keep hands off mouse and keyboard.'
+    configureUiTests(it)
 }
