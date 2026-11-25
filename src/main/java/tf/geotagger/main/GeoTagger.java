@@ -741,10 +741,11 @@ public class GeoTagger implements Initializable {
      * list is updated once at the end (plan 11, user decision 24.11.2026).
      *
      * @param generation the loading these files belong to - another loading drops the result
+     * @param scope the files just read - e.g. only the new ones of the subfolders (plan 12)
      */
-    private void startLensRun(int generation) {
+    private void startLensRun(int generation, List<MediaFile> scope) {
         final MetadataReader lensSource = reader;
-        final List<MediaFile> withoutLens = files.stream().filter(file -> file.info().lens() == null).toList();
+        final List<MediaFile> withoutLens = scope.stream().filter(file -> file.info().lens() == null).toList();
         if (lensSource == null || withoutLens.isEmpty()) {
             return;
         }
@@ -1711,16 +1712,90 @@ public class GeoTagger implements Initializable {
         });
     }
 
-    // the open folder is read again with or without its subfolders (user feedback 16.11.2026)
+    // "Include subfolders" without reading the folder again (plan 12, user idea 24.11.2026): on - only the files not
+    // listed yet are read, without new ones nothing; off - the files of the subfolders leave the list
     @FXML
     private void includeSubfoldersChanged() {
         final Path openFolder = folder;
         if (openFolder == null || busy) {
             return;
         }
-        final boolean include = includeSubfoldersCheck.isSelected();
-        // reloading drops unsaved changes - asked first; on "Cancel" and if saving fails the check box goes back (plan 8)
-        confirmUnsavedChanges(() -> loadAndRemember(openFolder), () -> includeSubfoldersCheck.setSelected(!include));
+        if (includeSubfoldersCheck.isSelected()) {
+            addSubfolderFiles(openFolder);
+        } else {
+            removeSubfolderFiles(openFolder);
+        }
+    }
+
+    // reads the files of the subfolders that aren't listed yet - changes and undo of the listed ones stay
+    private void addSubfolderFiles(Path openFolder) {
+        final MetadataReader folderReader = reader;
+        final int generation = loadGeneration;
+        final Set<Path> listed = files.stream().map(MediaFile::path).collect(Collectors.toSet());
+        final AtomicReference<List<Path>> gpxFiles = new AtomicReference<>(List.of());
+        final Task<List<MediaFile>> task = new Task<>() {
+            @Override
+            protected List<MediaFile> call() throws IOException {
+                updateMessage("Searching the subfolders of " + openFolder + " ...");
+                final FolderScanner.ScanResult scan = FolderScanner.scan(openFolder, true);
+                gpxFiles.set(scan.gpxFiles());
+                final List<Path> newFiles = scan.mediaFiles().stream().filter(file -> !listed.contains(file)).toList();
+                final int total = newFiles.size();
+                final AtomicInteger done = new AtomicInteger();
+                return folderReader.readChunked(newFiles, chunk -> {
+                    updateProgress(done.addAndGet(chunk.size()), total);
+                    updateMessage("Reading new files: " + done.get() + " / " + total);
+                });
+            }
+        };
+        task.setOnSucceeded(event -> {
+            if (generation != loadGeneration) {
+                return;
+            }
+            finishTask();
+            GeoTaggerPreferences.INCLUDE_SUBFOLDERS.put(true);
+            final List<MediaFile> added = task.getValue();
+            files.addAll(added);
+            refreshFiles();
+            trackListPane.addFolderTracks(gpxFiles.get());
+            if (added.isEmpty()) {
+                showStatus("No further files in the subfolders");
+            } else {
+                takeXmpValues(added);
+                startLensRun(generation, added);
+            }
+        });
+        task.setOnFailed(event -> {
+            if (generation != loadGeneration) {
+                return;
+            }
+            finishTask();
+            includeSubfoldersCheck.setSelected(false);
+            ShowAlerts.getInstance().showAlert(Alert.AlertType.ERROR, GeoTaggerManager.TITLE, "Can't read the subfolders",
+                    String.valueOf(task.getException().getMessage()));
+        });
+        runTask(task);
+    }
+
+    // the files of the subfolders leave the list without reading anything - asked first if one of them has changes;
+    // "Cancel" or a failed save set the check box back
+    private void removeSubfolderFiles(Path openFolder) {
+        final List<MediaFile> inSubfolders = files.stream().filter(file -> !openFolder.equals(file.path().getParent())).toList();
+        final Runnable remove = () -> {
+            GeoTaggerPreferences.INCLUDE_SUBFOLDERS.put(false);
+            files.removeAll(inSubfolders);
+            // their undo steps would change files that aren't listed anymore - like reading the folder again did
+            DoUndoManager.getInstance().clear(undoKey());
+            refreshFiles();
+            trackListPane.removeFolderTracks(gpx -> !openFolder.equals(gpx.getParent()));
+            updateStatus();
+        };
+        final long changed = inSubfolders.stream().filter(MediaFile::isChanged).count();
+        if (changed == 0) {
+            remove.run();
+        } else {
+            confirmUnsavedChanges(changed, remove, () -> includeSubfoldersCheck.setSelected(true));
+        }
     }
 
     private void loadAndRemember(Path newFolder) {
@@ -1804,8 +1879,8 @@ public class GeoTagger implements Initializable {
             } finally {
                 panToSelection = true;
             }
-            takeXmpValues();
-            startLensRun(generation);
+            takeXmpValues(files);
+            startLensRun(generation, List.copyOf(files));
         });
         task.setOnFailed(event -> {
             if (generation != loadGeneration) {
@@ -1824,17 +1899,17 @@ public class GeoTagger implements Initializable {
 
     // plan 11: what the .xmp of a file has and the file itself doesn't - offered as changes in one undo step, "Save"
     // writes them into the files (user decision 24.11.2026)
-    private void takeXmpValues() {
+    private void takeXmpValues(List<MediaFile> scope) {
         xmpMessage = null;
         final Map<MediaFile, Map<Field, Object>> changes = new LinkedHashMap<>();
-        files.stream().filter(file -> !file.original().xmpValues().isEmpty())
+        scope.stream().filter(file -> !file.original().xmpValues().isEmpty())
                 .forEach(file -> changes.put(file, file.original().xmpValues()));
         if (!changes.isEmpty()) {
             perform(new ChangeFieldsAction("Values from .xmp", changes));
             xmpMessage = changes.size() + " files got values from their .xmp - save to write them into the files";
             showStatus(xmpMessage);
         }
-        final List<MediaFile> conflicting = files.stream().filter(file -> !file.original().xmpConflicts().isEmpty()).toList();
+        final List<MediaFile> conflicting = scope.stream().filter(file -> !file.original().xmpConflicts().isEmpty()).toList();
         if (!changes.isEmpty() || !conflicting.isEmpty()) {
             xmpWarning.accept(xmpWarningText(List.copyOf(changes.keySet()), conflicting));
         }
@@ -1948,7 +2023,17 @@ public class GeoTagger implements Initializable {
      * @param notProceeded what to do instead on "Cancel" or if saving failed, e.g. set a check box back (plan 8)
      */
     private void confirmUnsavedChanges(Runnable proceed, Runnable notProceeded) {
-        final long changed = files.stream().filter(MediaFile::isChanged).count();
+        confirmUnsavedChanges(files.stream().filter(MediaFile::isChanged).count(), proceed, notProceeded);
+    }
+
+    /**
+     * Asks what to do with unsaved changes of some files before they would get lost - "Save" saves all changes.
+     *
+     * @param changed how many files would lose their changes, e.g. those in the subfolders (plan 12)
+     * @param proceed what to do afterwards - not called on "Cancel" or if saving failed
+     * @param notProceeded what to do instead on "Cancel" or if saving failed
+     */
+    private void confirmUnsavedChanges(long changed, Runnable proceed, Runnable notProceeded) {
         if (changed == 0) {
             proceed.run();
             return;

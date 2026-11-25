@@ -171,17 +171,22 @@ class GeoTaggerUiTest {
 
     @Test
     void subfolderCheckGoesBackWhenSavingFails(FxRobot robot) throws IOException, TimeoutException {
-        // plan 8: "Save" chosen, saving failed - the check box stayed switched although the folder wasn't read again
-        final Path a = TestFiles.image(dir, "a.jpg");
-        TestFiles.image(Files.createDirectory(dir.resolve("sub")), "b.jpg");
-        robot.interact(() -> controller.loadFolder(dir, false));
+        // plan 8: "Save" chosen, saving failed - the check box stayed switched although the folder wasn't read again;
+        // since plan 12 only leaving out the subfolders asks (their files leave the list), including them reads only
+        // the new files
+        TestFiles.image(dir, "a.jpg");
+        final Path b = TestFiles.image(Files.createDirectory(dir.resolve("sub")), "b.jpg");
+        final CheckBox check = robot.lookup("#includeSubfoldersCheck").queryAs(CheckBox.class);
+        robot.interact(() -> {
+            check.setSelected(true);
+            controller.loadFolder(dir, true);
+        });
         UiTestSupport.waitUntilIdle(controller);
         final TableView<MediaFile> table = robot.lookup("#mediaTable").queryTableView();
-        robot.interact(() -> controller.setPosition(List.of(fileNamed(table, "a.jpg")), new LatLon(46.5, 11.5), "Test"));
+        robot.interact(() -> controller.setPosition(List.of(fileNamed(table, "b.jpg")), new LatLon(46.5, 11.5), "Test"));
         // changed outside GeoTagger since loading - the file is skipped when saving
-        Files.setLastModifiedTime(a, FileTime.from(Instant.now().plusSeconds(3600)));
-        final CheckBox check = robot.lookup("#includeSubfoldersCheck").queryAs(CheckBox.class);
-        assertFalse(check.isSelected());
+        Files.setLastModifiedTime(b, FileTime.from(Instant.now().plusSeconds(3600)));
+        assertTrue(check.isSelected());
 
         // the question is modal - the click mustn't wait for it to close
         WaitForAsyncUtils.asyncFx(check::fire);
@@ -199,8 +204,8 @@ class GeoTaggerUiTest {
         robot.interact(() -> ((Button) warning.lookupButton(ButtonType.OK)).fire());
         UiTestSupport.waitUntilIdle(controller);
 
-        assertFalse(check.isSelected());
-        assertEquals(1, table.getItems().size());
+        assertTrue(check.isSelected());
+        assertEquals(2, table.getItems().size());
     }
 
     @Test

@@ -39,6 +39,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import javafx.application.Platform;
 import javafx.beans.Observable;
 import javafx.collections.FXCollections;
@@ -182,6 +183,38 @@ public class TrackListPane extends VBox {
                 track.shownProperty().set(true);
             }
         }
+    }
+
+    /**
+     * Adds GPX files of the open folder, e.g. of its subfolders when they are included - not loaded, not shown, they go
+     * with the folder (plan 12). Files already listed are skipped.
+     *
+     * @param gpxFiles GPX files of the folder
+     */
+    void addFolderTracks(List<Path> gpxFiles) {
+        gpxFiles.stream()
+                .filter(file -> tracks.stream().noneMatch(track -> track.file().equals(file)))
+                .map(this::newTrack)
+                .forEach(tracks::add);
+    }
+
+    /**
+     * Removes GPX files of the open folder, e.g. of its subfolders when they are left out - they leave the map. Files
+     * added with "+ GPX" stay (plan 12).
+     *
+     * @param remove which files to remove
+     */
+    void removeFolderTracks(Predicate<Path> remove) {
+        final List<GpxTrack> removed = tracks.stream()
+                .filter(track -> !addedFiles.contains(track.file()) && remove.test(track.file()))
+                .toList();
+        for (GpxTrack track : removed) {
+            if (track.state() == GpxTrack.State.LOADED && map != null) {
+                map.removeTrack(track);
+            }
+            colors.remove(track);
+        }
+        tracks.removeAll(removed);
     }
 
     /**
