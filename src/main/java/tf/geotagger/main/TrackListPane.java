@@ -106,6 +106,7 @@ public class TrackListPane extends VBox {
         tracks.addListener((ListChangeListener<GpxTrack>) change -> updateCount());
         VBox.setVgrow(trackList, Priority.ALWAYS);
         // a click on the button chooses files, its arrow lists the recently added ones (plan 12)
+        addGpxButton.setText("+ GPX");
         addGpxButton.setId("addGpxButton");
         addGpxButton.setOnAction(event -> chooseGpxFiles());
         addGpxButton.setOnShowing(event -> updateRecentGpxFiles());

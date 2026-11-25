@@ -155,6 +155,8 @@ class GeoTaggerTrackUiTest {
         robot.interact(() -> tracks.addGpxFiles(List.of(added)));
 
         assertTrue(recentGpxItems(robot).stream().anyMatch(item -> added.toString().equals(item.getText())));
+        // final review of plan 12: the split button had lost its text
+        assertEquals("+ GPX", addGpxButton(robot).getText());
     }
 
     @Test

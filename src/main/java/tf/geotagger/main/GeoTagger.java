@@ -1784,6 +1784,12 @@ public class GeoTagger implements Initializable {
     // "Cancel" or a failed save set the check box back
     private void removeSubfolderFiles(Path openFolder) {
         final List<MediaFile> inSubfolders = files.stream().filter(file -> !openFolder.equals(file.path().getParent())).toList();
+        if (inSubfolders.isEmpty()) {
+            // nothing leaves the list - the undo steps stay (final review of plan 12)
+            GeoTaggerPreferences.INCLUDE_SUBFOLDERS.put(false);
+            trackListPane.removeFolderTracks(gpx -> !openFolder.equals(gpx.getParent()));
+            return;
+        }
         final Runnable remove = () -> {
             GeoTaggerPreferences.INCLUDE_SUBFOLDERS.put(false);
             files.removeAll(inSubfolders);

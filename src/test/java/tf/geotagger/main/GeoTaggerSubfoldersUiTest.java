@@ -208,6 +208,20 @@ class GeoTaggerSubfoldersUiTest {
     }
 
     @Test
+    void excludingWithoutSubfolderFilesKeepsUndo(FxRobot robot) throws IOException, TimeoutException {
+        // final review of plan 12: nothing leaves the list - the undo steps of the folder's files stay
+        TestFiles.image(dir, "a.jpg");
+        load(robot, true);
+        change(robot, "a.jpg");
+        assertFalse(robot.lookup("#undoButton").queryButton().isDisabled());
+
+        toggleSubfolders(robot);
+
+        assertFalse(check(robot).isSelected());
+        assertFalse(robot.lookup("#undoButton").queryButton().isDisabled());
+    }
+
+    @Test
     void excludingAsksForChangesInSubfolders(FxRobot robot) throws IOException, TimeoutException {
         createFolder();
         load(robot, true);
