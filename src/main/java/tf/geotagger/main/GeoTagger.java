@@ -1466,6 +1466,9 @@ public class GeoTagger implements Initializable {
         // plan 9: map menu and image info popup
         mapPane.setOnZoomToAll(() -> mapPane.fitToFiles(List.copyOf(mediaTable.getItems())));
         mapPane.setOnSelectNearby(this::selectNearby);
+        // plan 12: the marker menu copies like the menu of the file list
+        mapPane.setOnCopyCoordinates(this::copyCoordinates);
+        mapPane.setOnCopyImageData(this::copyImageData);
         mapPane.setPopupContent(this::imagePopup);
         mapPane.setOnPopupLink((file, link) -> {
             if (COPY_LINK.equals(link)) {

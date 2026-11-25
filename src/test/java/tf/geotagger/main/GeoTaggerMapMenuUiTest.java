@@ -28,14 +28,19 @@ package tf.geotagger.main;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableView;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
 import javafx.stage.Stage;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -89,6 +94,98 @@ class GeoTaggerMapMenuUiTest {
     @Stop
     void stop() {
         manager.stop();
+    }
+
+    // the text of the clipboard is put back after each test - on the screen it is the user's (plan 12)
+    private String clipboardBefore;
+
+    @BeforeEach
+    void saveClipboard() {
+        clipboardBefore = WaitForAsyncUtils.waitFor(WaitForAsyncUtils.asyncFx(() -> Clipboard.getSystemClipboard().getString()));
+    }
+
+    @AfterEach
+    void restoreClipboard() {
+        if (clipboardBefore != null) {
+            WaitForAsyncUtils.waitFor(WaitForAsyncUtils.asyncFx(() -> {
+                final ClipboardContent content = new ClipboardContent();
+                content.putString(clipboardBefore);
+                return Clipboard.getSystemClipboard().setContent(content);
+            }));
+        }
+    }
+
+    private static String clipboard() {
+        return WaitForAsyncUtils.waitFor(WaitForAsyncUtils.asyncFx(() -> Clipboard.getSystemClipboard().getString()));
+    }
+
+    // the map menu of a right click on the marker of this file - its item with this id
+    private MenuItem markerItem(MediaFile file, String id) {
+        final ContextMenu menu = WaitForAsyncUtils.waitFor(WaitForAsyncUtils.asyncFx(
+                () -> controller.mapPane().mapMenuFor(new LatLon(file.latitude(), file.longitude()), file)));
+        return find(menu.getItems(), id);
+    }
+
+    @Test
+    void markerMenuCopiesCoordinates(FxRobot robot) throws TimeoutException {
+        // plan 12: the marker's file, even if another one is selected
+        loadImages(robot, new double[] {46.5, 11.5}, new double[] {46.6, 11.6});
+        selectOnly(robot, "b.jpg");
+
+        fire(robot, markerItem(fileNamed(robot, "a.jpg"), "mapCopyCoordinatesItem"));
+
+        assertEquals("46.500000, 11.500000", clipboard());
+    }
+
+    @Test
+    void markerMenuCopiesImageData(FxRobot robot) throws TimeoutException {
+        loadImages(robot, new double[] {46.5, 11.5}, new double[] {46.6, 11.6});
+        selectOnly(robot, "b.jpg");
+
+        fire(robot, markerItem(fileNamed(robot, "a.jpg"), "mapCopyImageDataItem"));
+
+        final String text = clipboard();
+        assertTrue(text.startsWith("GeoTagger") && text.contains("City: Meran"), text);
+    }
+
+    @Test
+    void emptyMapHasNoCopyItems(FxRobot robot) throws TimeoutException {
+        loadImages(robot, new double[] {46.5, 11.5});
+
+        assertFalse(item(new LatLon(40.0, 5.0), "mapCopyCoordinatesItem").isVisible());
+        assertFalse(item(new LatLon(40.0, 5.0), "mapCopyImageDataItem").isVisible());
+        assertTrue(markerItem(fileNamed(robot, "a.jpg"), "mapCopyCoordinatesItem").isVisible());
+    }
+
+    // the id of the marker at the middle of the element the script returns - like a right click there
+    private Optional<String> markerIdAt(String elementCenterScript) {
+        final String center = String.valueOf(js(elementCenterScript));
+        final String[] xy = center.split(",");
+        return WaitForAsyncUtils.waitFor(WaitForAsyncUtils.asyncFx(() -> controller.mapPane().mapView()
+                .markerIdAt(Double.parseDouble(xy[0]), Double.parseDouble(xy[1]))));
+    }
+
+    @Test
+    void markerIdAtFindsTheMarker(FxRobot robot) throws TimeoutException {
+        loadImages(robot, new double[] {46.5, 11.5}, new double[] {46.6, 11.6});
+        selectOnly(robot);
+        js("myMap.setView([46.55, 11.55], 10, {animate: false})");
+        final MediaFile a = fileNamed(robot, "a.jpg");
+        final String id = MapMarkers.id(a).replace("\\", "\\\\").replace("'", "\\'");
+
+        assertEquals(Optional.of(MapMarkers.id(a)), markerIdAt("geoMarkerIconCenter('" + id + "').join(',')"));
+        assertEquals(Optional.empty(), markerIdAt("[myMap.getSize().x / 2, myMap.getSize().y - 80].join(',')"));
+    }
+
+    @Test
+    void clusterHasNoCopyItems(FxRobot robot) throws TimeoutException {
+        loadImages(robot, new double[] {46.5, 11.5}, new double[] {46.5 + 5 * METER, 11.5});
+        selectOnly(robot);
+        js("myMap.setView([46.5, 11.5], 10, {animate: false})");
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> Boolean.TRUE.equals(js("document.querySelector('.marker-cluster') !== null")));
+
+        assertEquals(Optional.empty(), markerIdAt("(function () { var r = document.querySelector('.marker-cluster')"
+                + ".getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2].join(','); })()"));
     }
 
     // files at these positions (latitude, longitude), a.jpg in Meran

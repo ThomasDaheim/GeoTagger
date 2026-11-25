@@ -87,6 +87,13 @@ public class MapPane extends StackPane {
     private final MenuItem zoomToSelectedItem = menuItem("zoomToSelectedItem", "Zoom to selected files");
     private final MenuItem showImageInfoItem = menuItem("showImageInfoItem", "Show image info");
     private final Menu selectNearbyMenu = new Menu("Select nearby");
+    // plan 12: copying for the file of the marker at the right click - shown only there
+    private final MenuItem copyCoordinatesItem = menuItem("mapCopyCoordinatesItem", "Copy coordinates");
+    private final MenuItem copyImageDataItem = menuItem("mapCopyImageDataItem", "Copy image data");
+    private final SeparatorMenuItem copySeparator = new SeparatorMenuItem();
+    private MediaFile menuFile;
+    private Consumer<MediaFile> onCopyCoordinates = file -> { };
+    private Consumer<MediaFile> onCopyImageData = file -> { };
     private Runnable onZoomToAll = () -> { };
     private Function<MediaFile, MapPopup> popupContent = file -> new MapPopup(file.path().getFileName().toString(), List.of(), List.of());
     private BiConsumer<MediaFile, String> onPopupLink = (file, link) -> { };
@@ -204,12 +211,24 @@ public class MapPane extends StackPane {
             });
             selectNearbyMenu.getItems().add(item);
         }
-        contextMenu.getItems().addAll(setPositionHere, new SeparatorMenuItem(), zoomToAllItem, zoomToSelectedItem,
-                showImageInfoItem, selectNearbyMenu);
+        // plan 12: copying for the file of the marker, like in the file list
+        copyCoordinatesItem.setOnAction(event -> {
+            if (menuFile != null) {
+                onCopyCoordinates.accept(menuFile);
+            }
+        });
+        copyImageDataItem.setOnAction(event -> {
+            if (menuFile != null) {
+                onCopyImageData.accept(menuFile);
+            }
+        });
+        contextMenu.getItems().addAll(copyCoordinatesItem, copyImageDataItem, copySeparator, setPositionHere,
+                new SeparatorMenuItem(), zoomToAllItem, zoomToSelectedItem, showImageInfoItem, selectNearbyMenu);
         final WebView webView = mapView.getWebView();
         webView.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
             if (event.getButton() == MouseButton.SECONDARY) {
-                mapMenuFor(mapView.latLonAt(event.getX(), event.getY()).orElse(null));
+                final MediaFile markerFile = mapView.markerIdAt(event.getX(), event.getY()).map(filesById::get).orElse(null);
+                mapMenuFor(mapView.latLonAt(event.getX(), event.getY()).orElse(null), markerFile);
                 contextMenu.show(webView, event.getScreenX(), event.getScreenY());
                 event.consume();
             } else {
@@ -226,6 +245,19 @@ public class MapPane extends StackPane {
      */
     // package private: UI tests fire its items without a right click
     ContextMenu mapMenuFor(LatLon position) {
+        return mapMenuFor(position, null);
+    }
+
+    /**
+     * The context menu of the map, prepared for a position and the file whose marker is there - "Copy coordinates" and
+     * "Copy image data" only with such a file (plan 12).
+     *
+     * @param position position of the right click, null if the map can't tell
+     * @param markerFile the file of the marker at the right click, null for the map itself or a cluster
+     * @return the menu
+     */
+    // package private: UI tests fire its items without a right click
+    ContextMenu mapMenuFor(LatLon position, MediaFile markerFile) {
         contextPosition = position;
         final List<MediaFile> selected = selection.get();
         final int count = selected.size();
@@ -234,7 +266,25 @@ public class MapPane extends StackPane {
         zoomToSelectedItem.setDisable(selected.stream().noneMatch(MediaFile::hasCoordinates));
         showImageInfoItem.setDisable(count != 1 || !selected.get(0).hasCoordinates());
         selectNearbyMenu.setDisable(position == null);
+        menuFile = markerFile;
+        copyCoordinatesItem.setVisible(markerFile != null);
+        copyImageDataItem.setVisible(markerFile != null);
+        copySeparator.setVisible(markerFile != null);
         return contextMenu;
+    }
+
+    /**
+     * @param handler "Copy coordinates" of the marker menu - called with the file of the marker (plan 12)
+     */
+    void setOnCopyCoordinates(Consumer<MediaFile> handler) {
+        onCopyCoordinates = Objects.requireNonNull(handler);
+    }
+
+    /**
+     * @param handler "Copy image data" of the marker menu - called with the file of the marker (plan 12)
+     */
+    void setOnCopyImageData(Consumer<MediaFile> handler) {
+        onCopyImageData = Objects.requireNonNull(handler);
     }
 
     /**
