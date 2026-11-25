@@ -35,6 +35,8 @@ import java.util.concurrent.TimeoutException;
 import javafx.scene.Node;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SplitMenuButton;
 import javafx.scene.control.TableView;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.BeforeAll;
@@ -127,6 +129,59 @@ class GeoTaggerTrackUiTest {
         return trackList(robot).getItems().stream()
                 .filter(track -> track.file().getFileName().toString().equals(name))
                 .findFirst().orElseThrow();
+    }
+
+    private static SplitMenuButton addGpxButton(FxRobot robot) {
+        return robot.lookup("#addGpxButton").queryAs(SplitMenuButton.class);
+    }
+
+    // the drop down as it is shown when it opens
+    private static List<MenuItem> recentGpxItems(FxRobot robot) {
+        final TrackListPane tracks = robot.lookup("#trackListPane").queryAs(TrackListPane.class);
+        robot.interact(tracks::updateRecentGpxFiles);
+        return List.copyOf(addGpxButton(robot).getItems());
+    }
+
+    private Path gpxFile(String name) throws IOException {
+        return Files.writeString(Files.createDirectories(dir.resolve("elsewhere")).resolve(name), TOUR, StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void addedGpxFileIsRemembered(FxRobot robot) throws IOException {
+        // plan 12: "+ GPX" lists the recently added GPX files like "Open folder..." the folders
+        final Path added = gpxFile("added.gpx");
+        final TrackListPane tracks = robot.lookup("#trackListPane").queryAs(TrackListPane.class);
+
+        robot.interact(() -> tracks.addGpxFiles(List.of(added)));
+
+        assertTrue(recentGpxItems(robot).stream().anyMatch(item -> added.toString().equals(item.getText())));
+    }
+
+    @Test
+    void recentGpxFromTheDropDown(FxRobot robot) throws IOException {
+        final Path recent = gpxFile("recent.gpx");
+        robot.interact(() -> GeoTaggerPreferences.getRecentGpxFiles().addRecentFile(recent.toString()));
+        final MenuItem item = recentGpxItems(robot).stream().filter(candidate -> recent.toString().equals(candidate.getText()))
+                .findFirst().orElseThrow();
+
+        robot.interact(item::fire);
+
+        assertTrue(track(robot, "recent.gpx").shownProperty().get());
+    }
+
+    @Test
+    void deletedRecentGpxIsDropped(FxRobot robot) throws IOException {
+        final Path deleted = gpxFile("deleted.gpx");
+        robot.interact(() -> GeoTaggerPreferences.getRecentGpxFiles().addRecentFile(deleted.toString()));
+        Files.delete(deleted);
+
+        final List<MenuItem> items = recentGpxItems(robot);
+
+        assertTrue(items.stream().noneMatch(item -> deleted.toString().equals(item.getText())), items.toString());
+        final Path other = gpxFile("other.gpx");
+        final TrackListPane tracks = robot.lookup("#trackListPane").queryAs(TrackListPane.class);
+        robot.interact(() -> tracks.addGpxFiles(List.of(other)));
+        assertTrue(track(robot, "other.gpx").shownProperty().get());
     }
 
     @Test

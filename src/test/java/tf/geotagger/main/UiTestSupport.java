@@ -30,6 +30,8 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
+import java.util.prefs.BackingStoreException;
+import java.util.prefs.Preferences;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import javafx.scene.Node;
@@ -73,6 +75,12 @@ final class UiTestSupport {
         Assumptions.assumeTrue(String.valueOf(System.getProperty("geotagger.preferences")).startsWith(TEST_NODE),
                 "UI tests need -Dgeotagger.preferences=" + TEST_NODE + " - run them via Gradle");
         GeoTaggerPreferences.store().clear();
+        // the recent GPX files have a node of their own (plan 12)
+        try {
+            Preferences.userRoot().node(System.getProperty("geotagger.preferences")).node(GeoTaggerPreferences.RECENT_GPX_NODE).clear();
+        } catch (BackingStoreException ex) {
+            throw new IllegalStateException(ex);
+        }
         GeoTaggerPreferences.EXIFTOOL_PATH.put(exifTool.toString());
     }
 

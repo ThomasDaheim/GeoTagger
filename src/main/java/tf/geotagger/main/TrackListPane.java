@@ -27,6 +27,7 @@ package tf.geotagger.main;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -45,12 +46,13 @@ import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.SelectionMode;
+import javafx.scene.control.SplitMenuButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
@@ -83,6 +85,7 @@ public class TrackListPane extends VBox {
         return thread;
     });
     private final Label count = new Label();
+    private final SplitMenuButton addGpxButton = new SplitMenuButton();
     private MapPane map;
     private int nextColor = 0;
     private Consumer<List<GpxTrack>> onSelectionChanged = selected -> {};
@@ -101,9 +104,11 @@ public class TrackListPane extends VBox {
         // a track finished loading - its points can be shown now
         tracks.addListener((ListChangeListener<GpxTrack>) change -> updateCount());
         VBox.setVgrow(trackList, Priority.ALWAYS);
-        final Button addGpxButton = new Button("+ GPX");
+        // a click on the button chooses files, its arrow lists the recently added ones (plan 12)
         addGpxButton.setId("addGpxButton");
         addGpxButton.setOnAction(event -> chooseGpxFiles());
+        addGpxButton.setOnShowing(event -> updateRecentGpxFiles());
+        updateRecentGpxFiles();
         count.setId("trackCount");
         final HBox bottom = new HBox(8, addGpxButton, count);
         bottom.setAlignment(Pos.CENTER_LEFT);
@@ -176,6 +181,41 @@ public class TrackListPane extends VBox {
                 tracks.add(track);
                 track.shownProperty().set(true);
             }
+        }
+    }
+
+    /**
+     * Adds GPX files like "+ GPX" does and remembers them for its drop down (plan 12).
+     *
+     * @param gpxFiles GPX files to add
+     */
+    void addGpxFiles(List<Path> gpxFiles) {
+        addTracks(gpxFiles);
+        gpxFiles.forEach(file -> GeoTaggerPreferences.getRecentGpxFiles().addRecentFile(file.toString()));
+        updateRecentGpxFiles();
+    }
+
+    /**
+     * Fills the drop down of "+ GPX" with the recently added GPX files that still exist (plan 12).
+     */
+    void updateRecentGpxFiles() {
+        addGpxButton.getItems().clear();
+        int number = 0;
+        for (String recent : GeoTaggerPreferences.getRecentGpxFiles().getRecentFiles()) {
+            final Path file = Path.of(recent);
+            if (Files.isRegularFile(file)) {
+                final MenuItem item = new MenuItem(recent);
+                item.setId("recentGpx" + number++);
+                // the text is a path - no mnemonics
+                item.setMnemonicParsing(false);
+                item.setOnAction(event -> addGpxFiles(List.of(file)));
+                addGpxButton.getItems().add(item);
+            }
+        }
+        if (addGpxButton.getItems().isEmpty()) {
+            final MenuItem none = new MenuItem("No recent GPX files");
+            none.setDisable(true);
+            addGpxButton.getItems().add(none);
         }
     }
 
@@ -282,7 +322,7 @@ public class TrackListPane extends VBox {
         }
         final List<File> selected = chooser.showOpenMultipleDialog(getScene() == null ? null : getScene().getWindow());
         if (selected != null) {
-            addTracks(selected.stream().map(File::toPath).toList());
+            addGpxFiles(selected.stream().map(File::toPath).toList());
         }
     }
 

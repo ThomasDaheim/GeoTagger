@@ -101,6 +101,9 @@ public enum GeoTaggerPreferences implements ITypedPreference {
 
     // recently opened folders - like the recent files of GPXEditor
     private static final RecentFiles RECENT_FOLDERS = new RecentFiles(STORE, 10, true);
+    // GPX files added recently with "+ GPX" (plan 12) - a node of its own: RecentFiles always uses the same keys
+    static final String RECENT_GPX_NODE = "recentGpxFiles";
+    private static final RecentFiles RECENT_GPX_FILES = new RecentFiles(new NodePreferencesStore(preferencesNode().node(RECENT_GPX_NODE)), 10);
 
     private final String key;
     private final String defaultValue;
@@ -133,6 +136,13 @@ public enum GeoTaggerPreferences implements ITypedPreference {
      */
     public static RecentFiles getRecentFolders() {
         return RECENT_FOLDERS;
+    }
+
+    /**
+     * @return the GPX files added recently with "+ GPX" (plan 12)
+     */
+    public static RecentFiles getRecentGpxFiles() {
+        return RECENT_GPX_FILES;
     }
 
     @Override
