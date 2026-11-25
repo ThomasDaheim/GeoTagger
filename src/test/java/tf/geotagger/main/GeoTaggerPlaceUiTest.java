@@ -137,7 +137,7 @@ class GeoTaggerPlaceUiTest {
     }
 
     private void findPlaces(FxRobot robot) throws TimeoutException {
-        robot.clickOn("#findPlaceButton");
+        UiTestSupport.fireButton(robot, "#findPlaceButton");
         UiTestSupport.waitUntilIdle(controller);
     }
 
@@ -157,7 +157,7 @@ class GeoTaggerPlaceUiTest {
 
     // runs Find place and waits for the dialog "Choose place"
     private static void findPlacesAndWaitForChoice(FxRobot robot) throws TimeoutException {
-        robot.clickOn("#findPlaceButton");
+        UiTestSupport.fireButton(robot, "#findPlaceButton");
         waitForChoice(robot);
     }
 
@@ -177,7 +177,7 @@ class GeoTaggerPlaceUiTest {
         assertEquals(3, list.getItems().size());
 
         robot.interact(() -> list.getSelectionModel().select(1));
-        robot.clickOn("#placeChoiceUse");
+        UiTestSupport.fireButton(robot, "#placeChoiceUse");
         UiTestSupport.waitUntilIdle(controller);
 
         final MediaFile a = fileNamed(robot, "a.jpg");
@@ -193,10 +193,9 @@ class GeoTaggerPlaceUiTest {
         findPlacesAndWaitForChoice(robot);
 
         final TextField sublocation = robot.lookup("#placeChoiceSublocation").queryAs(TextField.class);
-        robot.clickOn(sublocation);
-        robot.interact(sublocation::selectAll);
-        robot.write("Sant Antoni");
-        robot.clickOn("#placeChoiceUse");
+        // the text, not the typing, is tested here (plan 11b)
+        robot.interact(() -> sublocation.setText("Sant Antoni"));
+        UiTestSupport.fireButton(robot, "#placeChoiceUse");
         UiTestSupport.waitUntilIdle(controller);
 
         assertEquals("Sant Antoni", fileNamed(robot, "a.jpg").value(Field.SUBLOCATION));
@@ -215,7 +214,7 @@ class GeoTaggerPlaceUiTest {
         findPlacesAndWaitForChoice(robot);
 
         robot.interact(() -> robot.lookup("#placeChoiceList").queryListView().getSelectionModel().select(2));
-        robot.clickOn("#placeChoiceUse");
+        UiTestSupport.fireButton(robot, "#placeChoiceUse");
         UiTestSupport.waitUntilIdle(controller);
 
         final MediaFile b = fileNamed(robot, "b.jpg");
@@ -243,7 +242,7 @@ class GeoTaggerPlaceUiTest {
         assertEquals("Eixample", a.value(Field.SUBLOCATION));
         assertEquals("Gràcia", b.value(Field.SUBLOCATION));
         // one undo step for the whole run
-        robot.clickOn("#undoButton");
+        UiTestSupport.fireButton(robot, "#undoButton");
         assertFalse(a.hasPlace());
         assertEquals("Bozen", b.value(Field.CITY));
     }
@@ -258,17 +257,17 @@ class GeoTaggerPlaceUiTest {
         // more to ask after this one: "Use for all" is offered
         assertTrue(robot.lookup("#placeChoiceUseForAll").tryQuery().map(Node::isVisible).orElse(false));
 
-        robot.clickOn("#placeChoiceCancel");
+        UiTestSupport.fireButton(robot, "#placeChoiceCancel");
         waitForChoice(robot);
         assertFalse(robot.lookup("#placeChoiceUseForAll").tryQuery().map(Node::isVisible).orElse(false));
-        robot.clickOn("#placeChoiceUse");
+        UiTestSupport.fireButton(robot, "#placeChoiceUse");
         UiTestSupport.waitUntilIdle(controller);
 
         assertFalse(fileNamed(robot, "a.jpg").hasPlace());
         final MediaFile b = fileNamed(robot, "b.jpg");
         assertEquals("Gràcia", b.value(Field.SUBLOCATION));
         // one undo step for the whole run
-        robot.clickOn("#undoButton");
+        UiTestSupport.fireButton(robot, "#undoButton");
         assertEquals("Bozen", b.value(Field.CITY));
     }
 
@@ -309,7 +308,7 @@ class GeoTaggerPlaceUiTest {
         assertEquals("Places found for 1 file", status(robot));
 
         // one undo step for the whole run
-        robot.clickOn("#undoButton");
+        UiTestSupport.fireButton(robot, "#undoButton");
         assertFalse(a.hasPlace());
         assertTrue(robot.lookup("#undoButton").queryButton().isDisabled());
     }
@@ -379,7 +378,7 @@ class GeoTaggerPlaceUiTest {
         UiTestSupport.waitUntilMapReady(controller);
         selectOnly(robot);
         robot.interact(() -> controller.setPlaceService(() -> blocking));
-        robot.clickOn("#findPlaceButton");
+        UiTestSupport.fireButton(robot, "#findPlaceButton");
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, controller::isBusy);
 
         final String marker = "geoMarkers['" + dir.resolve("a.jpg").toString().replace("\\", "\\\\") + "']";

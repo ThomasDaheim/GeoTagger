@@ -33,6 +33,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBase;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
 import javafx.stage.Stage;
@@ -187,16 +189,54 @@ final class UiTestSupport {
     }
 
     /**
-     * Changes fields of the selected files in the edit dialog and confirms with OK, like a user.
+     * Opens the edit dialog for the selected files with the button "Edit..." - without mouse or keyboard, a click lost
+     * while the PC is in use can't happen (plan 11b). Only tests of the shortcut use openEditDialog().
+     *
+     * @param robot robot of the test
+     * @throws TimeoutException if the dialog doesn't show up within 5 seconds
+     */
+    static void openEditDialogWithButton(FxRobot robot) throws TimeoutException {
+        final Button edit = robot.lookup("#editButton").queryButton();
+        // the dialog is modal - firing mustn't wait for it to close
+        WaitForAsyncUtils.asyncFx(edit::fire);
+        waitForEditDialog(robot);
+    }
+
+    /**
+     * Replaces the text of a field in the open edit dialog without typing - for tests that don't test typing itself.
+     *
+     * @param robot robot of the test
+     * @param field field to change
+     * @param text new text
+     */
+    static void setField(FxRobot robot, Field field, String text) {
+        robot.interact(() -> editField(robot, field).setText(text));
+    }
+
+    /**
+     * Fires a button, check box or toggle of the window or a dialog, e.g. "#editOk" or "#undoButton" - no mouse click
+     * (plan 11b). Fired asynchronously: a modal dialog it opens doesn't block the test.
+     *
+     * @param robot robot of the test
+     * @param id CSS id of the button, e.g. "#editCancel"
+     */
+    static void fireButton(FxRobot robot, String id) {
+        final ButtonBase button = robot.lookup(id).queryAs(ButtonBase.class);
+        WaitForAsyncUtils.asyncFx(button::fire);
+        WaitForAsyncUtils.waitForFxEvents();
+    }
+
+    /**
+     * Changes fields of the selected files in the edit dialog and confirms with OK - with "Edit...", setText and OK
+     * fired; tests of typing type themselves (plan 11b).
      *
      * @param robot robot of the test
      * @param values new text per field
      * @throws TimeoutException if the dialog doesn't show up within 5 seconds
      */
     static void edit(FxRobot robot, Map<Field, String> values) throws TimeoutException {
-        openEditDialog(robot);
-        values.forEach((field, text) -> typeInto(robot, field, text));
-        robot.clickOn("#editOk");
-        WaitForAsyncUtils.waitForFxEvents();
+        openEditDialogWithButton(robot);
+        values.forEach((field, text) -> setField(robot, field, text));
+        fireButton(robot, "#editOk");
     }
 }

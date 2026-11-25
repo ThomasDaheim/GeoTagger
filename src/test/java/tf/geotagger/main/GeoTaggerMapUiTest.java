@@ -217,7 +217,7 @@ class GeoTaggerMapUiTest {
         WaitForAsyncUtils.waitForFxEvents();
         assertEquals(47.25, file.latitude(), 1e-9);
         assertEquals(11.25, file.longitude(), 1e-9);
-        robot.clickOn("#undoButton");
+        UiTestSupport.fireButton(robot, "#undoButton");
         assertEquals(46.5, file.latitude(), 1e-9);
     }
 
@@ -238,7 +238,7 @@ class GeoTaggerMapUiTest {
             assertEquals(expected.latitude(), file.latitude(), 1e-3);
             assertEquals(expected.longitude(), file.longitude(), 1e-3);
         }
-        robot.clickOn("#undoButton");
+        UiTestSupport.fireButton(robot, "#undoButton");
         assertFalse(fileNamed(table(robot), "c.jpg").hasCoordinates());
     }
 
@@ -255,20 +255,20 @@ class GeoTaggerMapUiTest {
         });
         robot.interact(() -> controller.setPosition(List.of(c, d), new LatLon(46.25, 11.25), "Set position"));
 
-        robot.clickOn("#undoButton");
+        UiTestSupport.fireButton(robot, "#undoButton");
 
         final TableColumn<MediaFile, ?> coordinates = table(robot).getColumns().stream()
                 .filter(column -> "coordinatesColumn".equals(column.getId())).findFirst().orElseThrow();
         assertEquals("", coordinates.getCellData(c));
         assertEquals("", coordinates.getCellData(d));
         // the dialog shows the values after the undo - no "(different)" left over
-        UiTestSupport.openEditDialog(robot);
+        UiTestSupport.openEditDialogWithButton(robot);
         for (Field field : List.of(Field.LATITUDE, Field.LONGITUDE)) {
             final TextField input = UiTestSupport.editField(robot, field);
             assertEquals("", input.getText(), field.name());
             assertEquals("", input.getPromptText(), field.name());
         }
-        robot.clickOn("#editCancel");
+        UiTestSupport.fireButton(robot, "#editCancel");
     }
 
     @Test

@@ -160,11 +160,11 @@ class GeoTaggerUiTest {
         final TableView<MediaFile> table = robot.lookup("#mediaTable").queryTableView();
         assertEquals(1, table.getItems().size());
 
-        robot.clickOn("#includeSubfoldersCheck");
+        UiTestSupport.fireButton(robot, "#includeSubfoldersCheck");
         UiTestSupport.waitUntilIdle(controller);
         assertEquals(2, table.getItems().size());
 
-        robot.clickOn("#includeSubfoldersCheck");
+        UiTestSupport.fireButton(robot, "#includeSubfoldersCheck");
         UiTestSupport.waitUntilIdle(controller);
         assertEquals(1, table.getItems().size());
     }
@@ -342,10 +342,10 @@ class GeoTaggerUiTest {
     void filterShowsOnlyMatchingFiles(FxRobot robot) throws TimeoutException {
         loadThreeImages(robot);
 
-        robot.clickOn("#filter-coordinates");
+        UiTestSupport.fireButton(robot, "#filter-coordinates");
         assertEquals(2, robot.lookup("#mediaTable").queryTableView().getItems().size());
 
-        robot.clickOn("#filterReset");
+        UiTestSupport.fireButton(robot, "#filterReset");
         assertEquals(3, robot.lookup("#mediaTable").queryTableView().getItems().size());
     }
 }

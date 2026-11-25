@@ -160,7 +160,7 @@ class GeoTaggerSyncUiTest {
 
     // opens the dialog and sets the camera zone to Berlin - the suggestion would be the zone of the test machine
     static void openSync(FxRobot robot) throws TimeoutException {
-        robot.clickOn("#trackSyncButton");
+        UiTestSupport.fireButton(robot, "#trackSyncButton");
         WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS,
                 () -> robot.lookup("#syncApply").tryQuery().map(Node::isVisible).orElse(false));
         setZone(robot, "Europe/Berlin");
@@ -261,7 +261,7 @@ class GeoTaggerSyncUiTest {
 
         final MediaFile a = fileNamed(robot, "a.jpg");
         assertEquals(ZoneOffset.ofHours(2), a.timeOffset());
-        robot.clickOn("#undoButton");
+        UiTestSupport.fireButton(robot, "#undoButton");
         assertFalse(a.hasCoordinates());
         assertNull(a.altitude());
         assertNull(a.timeOffset());
@@ -466,9 +466,9 @@ class GeoTaggerSyncUiTest {
         setText(robot, "#syncOffsetHours", "2");
         assertFalse(applyDisabled(robot));
         apply(robot);
-        robot.clickOn("#undoButton");
+        UiTestSupport.fireButton(robot, "#undoButton");
 
-        robot.clickOn("#trackSyncButton");
+        UiTestSupport.fireButton(robot, "#trackSyncButton");
         WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS,
                 () -> robot.lookup("#syncApply").tryQuery().map(Node::isVisible).orElse(false));
 
@@ -484,7 +484,7 @@ class GeoTaggerSyncUiTest {
         loadFolder(robot);
         loadTour(robot);
         selectOnly(robot);
-        robot.clickOn("#trackSyncButton");
+        UiTestSupport.fireButton(robot, "#trackSyncButton");
         WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS,
                 () -> robot.lookup("#syncApply").tryQuery().map(Node::isVisible).orElse(false));
 

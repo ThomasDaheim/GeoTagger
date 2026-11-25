@@ -170,7 +170,7 @@ class GeoTaggerEditUiTest {
     void invalidInputIsShownRightAwayAtTheLeft(FxRobot robot) throws TimeoutException {
         loadTwoImages(robot);
         select(robot, "b.jpg");
-        openEditDialog(robot);
+        UiTestSupport.openEditDialogWithButton(robot);
 
         typeInto(robot, Field.LATITUDE, "91");
         robot.type(KeyCode.ENTER);
@@ -180,14 +180,14 @@ class GeoTaggerEditUiTest {
         assertTrue(error != null && error.isShowing());
         final double fieldLeft = latitude.localToScreen(latitude.getBoundsInLocal()).getMinX();
         assertEquals(fieldLeft, error.getAnchorX(), 2.0);
-        robot.clickOn("#editCancel");
+        UiTestSupport.fireButton(robot, "#editCancel");
     }
 
     @Test
     void invalidLatitudeBlocksOk(FxRobot robot) throws TimeoutException {
         loadTwoImages(robot);
         final MediaFile file = select(robot, "b.jpg");
-        openEditDialog(robot);
+        UiTestSupport.openEditDialogWithButton(robot);
 
         typeInto(robot, Field.LATITUDE, "91");
 
@@ -196,7 +196,7 @@ class GeoTaggerEditUiTest {
         robot.type(KeyCode.ENTER);
         assertTrue(editDialogIsOpen(robot));
 
-        robot.clickOn("#editCancel");
+        UiTestSupport.fireButton(robot, "#editCancel");
         assertFalse(editDialogIsOpen(robot));
         assertFalse(file.isChanged());
     }
@@ -205,10 +205,10 @@ class GeoTaggerEditUiTest {
     void cancelChangesNothing(FxRobot robot) throws TimeoutException {
         loadTwoImages(robot);
         final MediaFile file = select(robot, "a.jpg");
-        openEditDialog(robot);
+        UiTestSupport.openEditDialogWithButton(robot);
 
-        typeInto(robot, Field.CITY, "Bozen");
-        robot.clickOn("#editCancel");
+        UiTestSupport.setField(robot, Field.CITY, "Bozen");
+        UiTestSupport.fireButton(robot, "#editCancel");
 
         assertFalse(editDialogIsOpen(robot));
         assertEquals("Meran", file.value(Field.CITY));
@@ -227,7 +227,7 @@ class GeoTaggerEditUiTest {
         WaitForAsyncUtils.waitForFxEvents();
 
         assertEquals("Meran", editField(robot, Field.CITY).getText());
-        robot.clickOn("#editCancel");
+        UiTestSupport.fireButton(robot, "#editCancel");
     }
 
     @Test
@@ -254,7 +254,7 @@ class GeoTaggerEditUiTest {
         WaitForAsyncUtils.waitForFxEvents();
         assertEquals("DE", editField(robot, Field.COUNTRY_CODE).getText());
         assertEquals("Meran", editField(robot, Field.CITY).getText());
-        robot.clickOn("#editCancel");
+        UiTestSupport.fireButton(robot, "#editCancel");
     }
 
     @Test
@@ -268,7 +268,7 @@ class GeoTaggerEditUiTest {
         UiTestSupport.waitForEditDialog(robot);
 
         assertEquals("Meran", editField(robot, Field.CITY).getText());
-        robot.clickOn("#editCancel");
+        UiTestSupport.fireButton(robot, "#editCancel");
     }
 
     @Test
@@ -279,7 +279,7 @@ class GeoTaggerEditUiTest {
         assertEquals("Bozen", file.value(Field.CITY));
         assertEquals("Italien", file.value(Field.COUNTRY));
 
-        robot.clickOn("#undoButton");
+        UiTestSupport.fireButton(robot, "#undoButton");
 
         assertEquals("Meran", file.value(Field.CITY));
         assertEquals(null, file.value(Field.COUNTRY));
@@ -292,7 +292,8 @@ class GeoTaggerEditUiTest {
         loadTwoImages(robot);
         final MediaFile file = select(robot, "a.jpg");
         edit(robot, Map.of(Field.CITY, "Bozen"));
-        robot.clickOn(robot.lookup(".table-row-cell").nth(0).queryAs(Node.class));
+        // the keys go to the list, not to a text field - focus without a click (plan 11b)
+        robot.interact(() -> table(robot).requestFocus());
         select(robot, "a.jpg");
 
         robot.push(KeyCode.CONTROL, KeyCode.Z);
@@ -319,14 +320,14 @@ class GeoTaggerEditUiTest {
     void fieldsAreOnlyAsWideAsNeeded(FxRobot robot) throws TimeoutException {
         loadTwoImages(robot);
         select(robot, "a.jpg");
-        openEditDialog(robot);
+        UiTestSupport.openEditDialogWithButton(robot);
 
         final double countryCode = editField(robot, Field.COUNTRY_CODE).getWidth();
         final double latitude = editField(robot, Field.LATITUDE).getWidth();
         final double city = editField(robot, Field.CITY).getWidth();
         assertTrue(countryCode < latitude, countryCode + " < " + latitude);
         assertTrue(latitude < city, latitude + " < " + city);
-        robot.clickOn("#editCancel");
+        UiTestSupport.fireButton(robot, "#editCancel");
     }
 
     @Test
@@ -378,11 +379,11 @@ class GeoTaggerEditUiTest {
         final MediaFile file = select(robot, "a.jpg");
         edit(robot, Map.of(Field.CITY, "Bozen"));
 
-        robot.clickOn("#undoButton");
+        UiTestSupport.fireButton(robot, "#undoButton");
         assertEquals("Meran", file.value(Field.CITY));
         assertFalse(file.isChanged());
 
-        robot.clickOn("#redoButton");
+        UiTestSupport.fireButton(robot, "#redoButton");
         assertEquals("Bozen", file.value(Field.CITY));
         assertTrue(file.isChanged());
     }
@@ -405,7 +406,7 @@ class GeoTaggerEditUiTest {
         final MediaFile file = select(robot, "a.jpg");
         edit(robot, Map.of(Field.CITY, "Bozen"));
 
-        robot.clickOn("#saveButton");
+        UiTestSupport.fireButton(robot, "#saveButton");
         UiTestSupport.waitUntilIdle(controller);
 
         try (ExifTool tool = new ExifTool(exifTool)) {
