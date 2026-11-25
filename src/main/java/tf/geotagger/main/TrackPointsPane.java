@@ -69,11 +69,9 @@ public class TrackPointsPane extends VBox {
                 column("Coordinates", 190, row -> FieldText.formatCoordinates(row.position().latitude(), row.position().longitude())),
                 column("Distance", 90, row -> String.format(Locale.ROOT, "%.2f km", row.distanceKm())),
                 column("Elevation", 90, row -> row.elevation() == null ? "" : String.format(Locale.ROOT, "%.1f m", row.elevation()))));
-        table.getSelectionModel().selectedItemProperty().addListener((observable, oldRow, newRow) -> {
-            if (newRow != null) {
-                onPointSelected.accept(newRow.position());
-            }
-        });
+        // null without a selection - e.g. its marker goes away (plan 12)
+        table.getSelectionModel().selectedItemProperty().addListener((observable, oldRow, newRow) ->
+                onPointSelected.accept(newRow == null ? null : newRow.position()));
         count.setId("trackPointCount");
         VBox.setVgrow(table, Priority.ALWAYS);
         getChildren().addAll(table, count);
@@ -97,7 +95,8 @@ public class TrackPointsPane extends VBox {
     }
 
     /**
-     * @param handler called with the position of a point the user selected
+     * @param handler called with the position of a point the user selected - with null when no point is selected
+     * anymore (plan 12)
      */
     void setOnPointSelected(Consumer<LatLon> handler) {
         onPointSelected = Objects.requireNonNull(handler);

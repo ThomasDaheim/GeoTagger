@@ -384,6 +384,20 @@ public class MapPane extends StackPane {
     }
 
     /**
+     * @param position where to show a circle, e.g. at the selected track point - replaces the one shown before (plan 12)
+     */
+    void showPosition(LatLon position) {
+        withMap(view -> view.showPosition(position));
+    }
+
+    /**
+     * Removes the circle of showPosition(), if any.
+     */
+    void hidePosition() {
+        withMap(LeafletMapView::hidePosition);
+    }
+
+    /**
      * @param position position to center the map on, e.g. a selected track point
      */
     void panTo(LatLon position) {

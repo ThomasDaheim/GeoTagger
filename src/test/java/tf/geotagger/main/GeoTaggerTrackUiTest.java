@@ -54,6 +54,7 @@ import tf.geotagger.track.GpxTrack;
 import tf.geotagger.track.TrackPoints;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -241,6 +242,29 @@ class GeoTaggerTrackUiTest {
         final String point = "myMap.latLngToContainerPoint([46.52, 11.52])";
         assertEquals(((Number) js("myMap.getSize().x / 2")).doubleValue(), ((Number) js(point + ".x")).doubleValue(), 1.0);
         assertEquals(((Number) js("myMap.getSize().y / 2")).doubleValue(), ((Number) js(point + ".y")).doubleValue(), 1.0);
+    }
+
+    @Test
+    void selectedPointGetsAMarker(FxRobot robot) throws IOException, TimeoutException {
+        // plan 12: a circle at the selected point of the list, gone without a selection
+        loadFolder(robot);
+        selectLoadedTour(robot);
+        final TableView<TrackPoints.Row> points = robot.lookup("#trackPoints").queryTableView();
+
+        robot.interact(() -> points.getSelectionModel().select(2));
+        WaitForAsyncUtils.waitForFxEvents();
+        final String[] shown = String.valueOf(js("geoPositionShown()")).split(",");
+        assertEquals(46.52, Double.parseDouble(shown[0]), 1e-6);
+        assertEquals(11.52, Double.parseDouble(shown[1]), 1e-6);
+
+        robot.interact(() -> points.getSelectionModel().clearSelection());
+        WaitForAsyncUtils.waitForFxEvents();
+        assertNull(js("geoPositionShown()"));
+
+        robot.interact(() -> points.getSelectionModel().select(1));
+        robot.interact(() -> trackList(robot).getSelectionModel().clearSelection());
+        WaitForAsyncUtils.waitForFxEvents();
+        assertNull(js("geoPositionShown()"));
     }
 
     @Test

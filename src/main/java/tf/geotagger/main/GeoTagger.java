@@ -1449,7 +1449,15 @@ public class GeoTagger implements Initializable {
         });
         trackListPane.setMap(mapPane);
         trackListPane.setOnSelectionChanged(trackPointsPane::showTracks);
-        trackPointsPane.setOnPointSelected(mapPane::panTo);
+        // the selected point is centered and marked with a circle, without a selection the circle goes (plan 12)
+        trackPointsPane.setOnPointSelected(position -> {
+            if (position == null) {
+                mapPane.hidePosition();
+            } else {
+                mapPane.panTo(position);
+                mapPane.showPosition(position);
+            }
+        });
         mapPane.setSelectionSupplier(this::selectedFiles);
         mapPane.setOnSetPosition((selected, position) -> setPosition(selected, position, "Set position"));
         // ctrl + drag on the map: the files in the rectangle - with shift added to the selection
