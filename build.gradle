@@ -231,6 +231,60 @@ tasks.named('test', Test) {
     }
 }
 
+// UI tests without screen (plan 11b, task 3): Monocle headless, glass robot instead of AWT - nothing on the screen, the
+// PC can be used meanwhile, and 3 test JVMs run at once: all 150 UI tests in ~270 s instead of ~500 s, no flaky test
+// (25.11.2026). gradlew uiTestHeadless [-PuiTests=...] [-PuiForks=n]; uiTest stays the run on the screen
+configurations {
+    monocle
+}
+dependencies {
+    monocle 'org.testfx:openjfx-monocle:21.0.2'
+}
+abstract class PatchModuleArgumentProvider implements CommandLineArgumentProvider {
+    @InputFiles
+    @PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract ConfigurableFileCollection getPatch()
+
+    @Override
+    Iterable<String> asArguments() {
+        return ['--patch-module', 'javafx.graphics=' + patch.asPath]
+    }
+}
+tasks.register('uiTestHeadless', Test) {
+    description = 'Runs the UI tests without screen (Monocle) - 3 test JVMs at once, the PC can be used meanwhile.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'UI'
+        excludeEngines 'junit-platform-suite'
+    }
+    providers.gradleProperty('uiTests').map { it.split(',').collect { it.trim() }.findAll { !it.isEmpty() } }
+            .getOrElse([]).each { filter.includeTestsMatching(it) }
+    jvmArgumentProviders.add(objects.newInstance(PatchModuleArgumentProvider).tap { patch.from(configurations.monocle) })
+    jvmArgs '--add-exports', 'javafx.graphics/com.sun.glass.ui.monocle=ALL-UNNAMED',
+            '--add-exports', 'javafx.graphics/com.sun.glass.ui=ALL-UNNAMED',
+            '--add-opens', 'javafx.graphics/com.sun.glass.ui=ALL-UNNAMED',
+            '--add-opens', 'javafx.graphics/com.sun.glass.ui.monocle=ALL-UNNAMED'
+    systemProperty 'java.awt.headless', 'true'
+    systemProperty 'testfx.robot', 'glass'
+    systemProperty 'testfx.headless', 'true'
+    systemProperty 'glass.platform', 'Monocle'
+    systemProperty 'monocle.platform', 'Headless'
+    // the window of GeoTagger is larger than the default screen of 1280 x 800
+    systemProperty 'headless.geometry', '1920x1200-32'
+    // no shared screen: several test JVMs at once, each with its own preferences node
+    maxParallelForks = providers.gradleProperty('uiForks').map { it as int }.getOrElse(3)
+    systemProperty 'geotagger.preferences.perWorker', 'true'
+    retry {
+        maxRetries = 1
+        maxFailures = 5
+        failOnPassedAfterRetry = false
+    }
+    systemProperty 'prism.order', 'sw'
+    systemProperty 'prism.text', 't2k'
+}
+
 // gradlew build uiTest -PuiTests=<class>[,<class>.<method>...] - unit tests and some UI tests in one call (plan 11b);
 // "--tests" would filter the unit tests as well
 def uiTestFilter = providers.gradleProperty('uiTests').map { it.split(',').collect { it.trim() }.findAll { !it.isEmpty() } }

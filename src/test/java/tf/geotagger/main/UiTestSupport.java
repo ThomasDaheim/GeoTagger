@@ -51,6 +51,14 @@ final class UiTestSupport {
     // preferences node of the tests - set by the Gradle test tasks in build.gradle
     private static final String TEST_NODE = "tf/geotagger/test";
 
+    static {
+        // uiTestHeadless (plan 11b): test JVMs running at the same time need their own preferences - set before
+        // GeoTaggerPreferences reads the node
+        if (Boolean.getBoolean("geotagger.preferences.perWorker") && TEST_NODE.equals(System.getProperty("geotagger.preferences"))) {
+            System.setProperty("geotagger.preferences", TEST_NODE + "/worker" + System.getProperty("org.gradle.test.worker", "0"));
+        }
+    }
+
     private UiTestSupport() {
     }
 
@@ -62,7 +70,7 @@ final class UiTestSupport {
      */
     static void preparePreferences(Path exifTool) {
         // started without the Gradle test tasks (e.g. another IDE runner) clear() would wipe the real settings
-        Assumptions.assumeTrue(TEST_NODE.equals(System.getProperty("geotagger.preferences")),
+        Assumptions.assumeTrue(String.valueOf(System.getProperty("geotagger.preferences")).startsWith(TEST_NODE),
                 "UI tests need -Dgeotagger.preferences=" + TEST_NODE + " - run them via Gradle");
         GeoTaggerPreferences.store().clear();
         GeoTaggerPreferences.EXIFTOOL_PATH.put(exifTool.toString());
