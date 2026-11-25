@@ -262,6 +262,8 @@ tasks.register('uiTestHeadless', Test) {
     providers.gradleProperty('uiTests').map { it.split(',').collect { it.trim() }.findAll { !it.isEmpty() } }
             .getOrElse([]).each { filter.includeTestsMatching(it) }
     jvmArgumentProviders.add(objects.newInstance(PatchModuleArgumentProvider).tap { patch.from(configurations.monocle) })
+    // the unit tests first - see uiTest (final review of plan 11b)
+    mustRunAfter 'test'
     jvmArgs '--add-exports', 'javafx.graphics/com.sun.glass.ui.monocle=ALL-UNNAMED',
             '--add-exports', 'javafx.graphics/com.sun.glass.ui=ALL-UNNAMED',
             '--add-opens', 'javafx.graphics/com.sun.glass.ui=ALL-UNNAMED',
@@ -286,7 +288,8 @@ tasks.register('uiTestHeadless', Test) {
 }
 
 // gradlew build uiTest -PuiTests=<class>[,<class>.<method>...] - unit tests and some UI tests in one call (plan 11b);
-// "--tests" would filter the unit tests as well
+// "--tests" after uiTest filters only uiTest, but it also makes the task test run all tests incl. the UI ones (see
+// testsFiltered) - don't mix it with build
 def uiTestFilter = providers.gradleProperty('uiTests').map { it.split(',').collect { it.trim() }.findAll { !it.isEmpty() } }
 
 tasks.register('uiTest', Test) {
@@ -299,6 +302,9 @@ tasks.register('uiTest', Test) {
         excludeEngines 'junit-platform-suite'
     }
     uiTestFilter.getOrElse([]).each { filter.includeTestsMatching(it) }
+    // with the configuration cache Gradle runs tasks of one project in parallel - the unit tests and the UI tests share
+    // the preferences node tf/geotagger/test, the unit tests come first (final review of plan 11b)
+    mustRunAfter 'test'
     // a test passing in the second attempt makes the run green - it is listed in the report as flaky (plan 11b)
     retry {
         maxRetries = 1
