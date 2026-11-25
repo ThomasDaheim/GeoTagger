@@ -15,7 +15,7 @@ All metadata is read and written with [ExifTool](https://exiftool.org) - one lon
 
 Work in progress. Available so far:
 
-* open a folder (optionally with subfolders), recently used folders - the list fills while the metadata is read
+* open a folder (optionally with subfolders), recently used folders - the list fills while the metadata is read; switching "Include subfolders" reads only the new files or just removes those of the subfolders
 * file list with the values as columns - coordinates like GeoSetter (`N46°40'48.05"; E11°5'28.61"`), changed values in orange, columns can be hidden
 * optional columns, hidden at first: make, model, lens, aperture, exposure time, ISO, focal length (also for 35 mm), file size, file date, image size, rating - sorted by value; lens names from the maker notes are read in the background where EXIF has none
 * the `.xmp` of other programs (Lightroom `<name>.xmp`, darktable `<name.ext>.xmp`) is read too: coordinates, altitude and place the file doesn't have are offered as unsaved changes (one undo step), rating and camera data fill gaps
@@ -30,10 +30,10 @@ Work in progress. Available so far:
   * coordinates of the mouse and of the map center like GPXEditor
   * context menu: zoom to all / to the selected files, image info as popup (place, camera, exposure, with "Copy image data" and "Select nearby"), select nearby the clicked position
   * set positions by dragging files from the list onto the map, by "Set position of n files here" (right click) or by dragging a selected marker
-  * clicking a marker selects its file, Ctrl + drag selects all files in the rectangle (with Shift: added to the selection)
-* track list: GPX files of the folder, check to load and show them on the map, "+ GPX" for files from elsewhere
+  * right click on a marker: copy its coordinates or image data; clicking a marker selects its file, Ctrl + drag selects all files in the rectangle (with Shift: added to the selection)
+* track list: GPX files of the folder, check to load and show them on the map, "+ GPX" for files from elsewhere, its drop down lists the recently added ones
   * colours from the GPX file (gpx_style or Garmin DisplayColor), each segment as its own line
-  * the points of the selected tracks with time, coordinates, distance and elevation - selecting one centres the map
+  * the points of the selected tracks with time, coordinates, distance and elevation - selecting one centres the map and marks it with a circle
 * "Find place": country code, country, state, city and sublocation from the coordinates with [GeoNames](https://www.geonames.org) (free user account) or [Mapbox](https://www.mapbox.com) (access token) - set in the preferences, together with the language of the names
   * for the selected files (their place is overwritten), or without selection for all listed files without place
   * several districts or places nearby (GeoNames): a window to choose like GeoSetter's, with distances and editable fields - "Use for all" for the rest of the run, "Nearest for all" for no more questions in this run
