@@ -272,6 +272,29 @@ class GeoTaggerPlaceUiTest {
     }
 
     @Test
+    void editedPlaceIsUsedForAll(FxRobot robot) throws TimeoutException {
+        // manual check 25.11.2026: "Test" / "Test" with "Use for all" - the files of the dialog and the next group
+        // near the same city get the edited values
+        loadImages(robot);
+        robot.interact(() -> controller.setPlaceService(() -> new FakeGeocoder(Duration.ZERO, BARCELONA, GRACIA)));
+        selectOnly(robot, "a.jpg", "b.jpg");
+        findPlacesAndWaitForChoice(robot);
+
+        robot.interact(() -> {
+            robot.lookup("#placeChoiceState").queryAs(TextField.class).setText("Test");
+            robot.lookup("#placeChoiceCity").queryAs(TextField.class).setText("Test");
+        });
+        UiTestSupport.fireButton(robot, "#placeChoiceUseForAll");
+        UiTestSupport.waitUntilIdle(controller);
+
+        for (String name : List.of("a.jpg", "b.jpg")) {
+            final MediaFile file = fileNamed(robot, name);
+            assertEquals("Test", file.value(Field.STATE), name);
+            assertEquals("Test", file.value(Field.CITY), name);
+        }
+    }
+
+    @Test
     void radiusZeroNeverAsks(FxRobot robot) throws TimeoutException {
         GeoTaggerPreferences.PLACE_CHOICE_RADIUS_KM.put(0.0);
         loadImages(robot);

@@ -37,15 +37,19 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.event.Event;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.input.DataFormat;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.PickResult;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -364,6 +368,38 @@ class GeoTaggerContextMenuUiTest {
             assertTrue(menu.isShowing());
             // b.jpg has no coordinates
             assertTrue(copy.isDisable());
+        } finally {
+            robot.interact(menu::hide);
+        }
+    }
+
+    @Test
+    void shiftF10FromWindowsOpensTheContextMenu(FxRobot robot) throws TimeoutException {
+        // manual check 25.11.2026: Shift+F10 opened nothing - here the keys come from Windows, not from an event fired
+        // in JavaFX; only on the screen (uiTestScreen), Monocle has no Windows keyboard
+        Assumptions.assumeFalse("Monocle".equals(System.getProperty("glass.platform")), "needs the Windows keyboard");
+        loadThreeImages(robot);
+        final TableView<MediaFile> table = table(robot);
+        final ContextMenu menu = WaitForAsyncUtils.waitFor(WaitForAsyncUtils.asyncFx(() -> controller.fileMenuFor(fileNamed(robot, "a.jpg"))));
+        final List<String> events = new ArrayList<>();
+        robot.interact(() -> {
+            table.getScene().addEventFilter(ContextMenuEvent.ANY, event -> events.add("menu " + event.isKeyboardTrigger()
+                    + " " + event.getTarget()));
+            table.getScene().addEventFilter(KeyEvent.KEY_PRESSED, event -> events.add("key " + event.getCode()
+                    + " " + event.getTarget()));
+        });
+        // a real click: Windows gives the window of another process the keyboard only after a click
+        final int index = table.getItems().indexOf(fileNamed(robot, "b.jpg"));
+        robot.clickOn(robot.lookup(".table-row-cell").match(node -> ((TableRow<?>) node).getIndex() == index).queryAs(TableRow.class));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(table.isFocused(), "the list has the focus");
+
+        robot.push(KeyCode.SHIFT, KeyCode.F10);
+
+        try {
+            WaitForAsyncUtils.waitFor(3, TimeUnit.SECONDS, menu::isShowing);
+        } catch (TimeoutException ex) {
+            throw new AssertionError("no menu - events: " + events, ex);
         } finally {
             robot.interact(menu::hide);
         }
