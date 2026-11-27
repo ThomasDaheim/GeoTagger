@@ -154,6 +154,10 @@ class GeoTaggerPlaceUiTest {
     private static final List<NearbyPlace> GRACIA = List.of(
             new NearbyPlace(new Place("ES", "Spanien", "Katalonien", "Barcelona", "Gràcia"), 0.2),
             new NearbyPlace(new Place("ES", "Spanien", "Katalonien", "Barcelona", "Eixample"), 0.8));
+    // another city - nothing in common with Barcelona
+    private static final List<NearbyPlace> ROME = List.of(
+            new NearbyPlace(new Place("IT", "Italien", "Latium", "Rom", "Trastevere"), 0.3),
+            new NearbyPlace(new Place("IT", "Italien", "Latium", "Rom", "Testaccio"), 0.6));
 
     // runs Find place and waits for the dialog "Choose place"
     private static void findPlacesAndWaitForChoice(FxRobot robot) throws TimeoutException {
@@ -271,27 +275,103 @@ class GeoTaggerPlaceUiTest {
         assertEquals("Bozen", b.value(Field.CITY));
     }
 
-    @Test
-    void editedPlaceIsUsedForAll(FxRobot robot) throws TimeoutException {
-        // manual check 25.11.2026: "Test" / "Test" with "Use for all" - the files of the dialog and the next group
-        // near the same city get the edited values
+    // loadImages plus d.jpg with coordinates further north - asked after a.jpg and b.jpg
+    private void loadImagesWithD(FxRobot robot) throws TimeoutException {
+        final Path d = TestFiles.image(dir, "d.jpg");
+        try (ExifTool tool = new ExifTool(exifTool)) {
+            tool.execute(List.of("-overwrite_original", "-GPS:GPSLatitude#=46.7", "-GPS:GPSLatitudeRef#=N",
+                    "-GPS:GPSLongitude#=11.7", "-GPS:GPSLongitudeRef#=E", d.toString()));
+        }
         loadImages(robot);
-        robot.interact(() -> controller.setPlaceService(() -> new FakeGeocoder(Duration.ZERO, BARCELONA, GRACIA)));
-        selectOnly(robot, "a.jpg", "b.jpg");
-        findPlacesAndWaitForChoice(robot);
+    }
 
+    private static void typeTestPlace(FxRobot robot) {
         robot.interact(() -> {
             robot.lookup("#placeChoiceState").queryAs(TextField.class).setText("Test");
             robot.lookup("#placeChoiceCity").queryAs(TextField.class).setText("Test");
         });
-        UiTestSupport.fireButton(robot, "#placeChoiceUseForAll");
-        UiTestSupport.waitUntilIdle(controller);
+    }
 
-        for (String name : List.of("a.jpg", "b.jpg")) {
+    private static void assertTestPlace(FxRobot robot, String... names) {
+        for (String name : names) {
             final MediaFile file = fileNamed(robot, name);
             assertEquals("Test", file.value(Field.STATE), name);
             assertEquals("Test", file.value(Field.CITY), name);
         }
+    }
+
+    @Test
+    void useForAllGivesEveryFileOfTheRunTheValues(FxRobot robot) throws TimeoutException {
+        // user decision 27.11.2026: "Use for all" - all files of the run get the values of the dialog: other groups
+        // whatever places they have nearby, and files that needed no dialog
+        loadImagesWithD(robot);
+        robot.interact(() -> controller.setPlaceService(() -> new FakeGeocoder(Duration.ZERO, BARCELONA, ROME, MERAN)));
+        selectOnly(robot, "a.jpg", "b.jpg", "d.jpg");
+        findPlacesAndWaitForChoice(robot);
+
+        typeTestPlace(robot);
+        UiTestSupport.fireButton(robot, "#placeChoiceUseForAll");
+        UiTestSupport.waitUntilIdle(controller);
+
+        // no second dialog
+        assertFalse(robot.lookup("#placeChoiceUse").tryQuery().map(Node::isVisible).orElse(false));
+        assertTestPlace(robot, "a.jpg", "b.jpg", "d.jpg");
+    }
+
+    @Test
+    void useForAllIsOfferedForFilesWithoutDialog(FxRobot robot) throws TimeoutException {
+        // one dialog only, but b.jpg is answered without one - "Use for all" covers it
+        loadImages(robot);
+        robot.interact(() -> controller.setPlaceService(() -> new FakeGeocoder(Duration.ZERO, BARCELONA, MERAN)));
+        selectOnly(robot, "a.jpg", "b.jpg");
+        findPlacesAndWaitForChoice(robot);
+
+        typeTestPlace(robot);
+        UiTestSupport.fireButton(robot, "#placeChoiceUseForAll");
+        UiTestSupport.waitUntilIdle(controller);
+
+        assertTestPlace(robot, "a.jpg", "b.jpg");
+    }
+
+    @Test
+    void useForAllKeepsEarlierAnswers(FxRobot robot) throws TimeoutException {
+        loadImagesWithD(robot);
+        robot.interact(() -> controller.setPlaceService(() -> new FakeGeocoder(Duration.ZERO, BARCELONA, GRACIA, MERAN)));
+        selectOnly(robot, "a.jpg", "b.jpg", "d.jpg");
+        findPlacesAndWaitForChoice(robot);
+        robot.interact(() -> robot.lookup("#placeChoiceList").queryListView().getSelectionModel().select(1));
+        UiTestSupport.fireButton(robot, "#placeChoiceUse");
+        waitForChoice(robot);
+
+        typeTestPlace(robot);
+        UiTestSupport.fireButton(robot, "#placeChoiceUseForAll");
+        UiTestSupport.waitUntilIdle(controller);
+
+        assertEquals("el Raval", fileNamed(robot, "a.jpg").value(Field.SUBLOCATION));
+        assertEquals("Barcelona", fileNamed(robot, "a.jpg").value(Field.CITY));
+        assertTestPlace(robot, "b.jpg", "d.jpg");
+    }
+
+    @Test
+    void cancelAllChangesNoFile(FxRobot robot) throws TimeoutException {
+        // user decision 27.11.2026: "Cancel all" stops the whole run - no file changes, neither the ones of earlier
+        // dialogs nor the ones without dialog
+        loadImagesWithD(robot);
+        robot.interact(() -> controller.setPlaceService(() -> new FakeGeocoder(Duration.ZERO, BARCELONA, GRACIA, MERAN)));
+        selectOnly(robot, "a.jpg", "b.jpg", "d.jpg");
+        findPlacesAndWaitForChoice(robot);
+        UiTestSupport.fireButton(robot, "#placeChoiceUse");
+        waitForChoice(robot);
+
+        UiTestSupport.fireButton(robot, "#placeChoiceCancelAll");
+        UiTestSupport.waitUntilIdle(controller);
+
+        assertFalse(robot.lookup("#placeChoiceUse").tryQuery().map(Node::isVisible).orElse(false));
+        assertFalse(fileNamed(robot, "a.jpg").hasPlace());
+        assertEquals("Bozen", fileNamed(robot, "b.jpg").value(Field.CITY));
+        assertFalse(fileNamed(robot, "d.jpg").hasPlace());
+        assertTrue(robot.lookup("#undoButton").queryButton().isDisabled());
+        assertEquals("Find place cancelled - no file changed", status(robot));
     }
 
     @Test

@@ -39,6 +39,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -993,7 +994,13 @@ public class GeoTagger implements Initializable {
             // several places nearby: the user chooses, cancelled files stay as they are
             final PlaceRun found = task.getValue();
             final Set<MediaFile> chosen = new HashSet<>();
-            final PlaceRun run = new PlaceRun(choosePlaces(found, chosen), found.notFound(), found.failed(), found.problem());
+            final Map<MediaFile, Place> places = choosePlaces(found, chosen);
+            if (places == null) {
+                refreshFiles();
+                statusLabel.setText("Find place cancelled - no file changed");
+                return;
+            }
+            final PlaceRun run = new PlaceRun(places, found.notFound(), found.failed(), found.problem());
             applyPlaces(run, language, chosen);
             final String summary = PlaceSummary.text(run);
             statusLabel.setText(summary);
@@ -1028,38 +1035,57 @@ public class GeoTagger implements Initializable {
 
     /**
      * One dialog per group of files with the same places nearby (like GeoSetter's "Ortsdaten auswählen"). "Use for all"
-     * answers the remaining groups without dialog, see PlaceChoices.forOtherGroup; "Nearest for all" leaves this and the
-     * remaining groups with their best answer, as without dialog (plan 7); "Cancel" leaves the group unchanged.
+     * gives the values of the dialog to all files of the run not decided in an earlier dialog, whatever places they have
+     * nearby and also to the files that needed no dialog (user decision 27.11.2026); "Nearest for all" leaves this and
+     * the remaining groups with their best answer, as without dialog (plan 7); "Cancel" leaves the group unchanged,
+     * "Cancel all" the whole run.
      *
      * @param run result of the lookup
      * @param chosen filled with the files whose place the user chose (in a dialog or with "Use for all")
-     * @return the place per file after the choices - cancelled files left out
+     * @return the place per file after the choices - cancelled files left out; null after "Cancel all"
      */
     private Map<MediaFile, Place> choosePlaces(PlaceRun run, Set<MediaFile> chosen) {
         final Map<MediaFile, Place> places = new LinkedHashMap<>(run.places());
         final List<List<MediaFile>> groups = PlaceChoices.groups(run.choices());
-        PlaceChoiceDialog.Choice forAll = null;
         for (int i = 0; i < groups.size(); i++) {
             final List<MediaFile> group = groups.get(i);
             final List<NearbyPlace> candidates = run.choices().get(group.get(0));
-            if (forAll != null) {
-                final Place place = PlaceChoices.forOtherGroup(forAll.place(), forAll.selected(), candidates);
-                group.forEach(file -> places.put(file, place));
-                chosen.addAll(group);
-                continue;
+            final Set<PlaceChoiceDialog.Scope> offered = EnumSet.noneOf(PlaceChoiceDialog.Scope.class);
+            if (places.keySet().stream().anyMatch(file -> !group.contains(file) && !chosen.contains(file))) {
+                // other files would get the values
+                offered.add(PlaceChoiceDialog.Scope.FOR_ALL);
+            }
+            if (i < groups.size() - 1) {
+                offered.add(PlaceChoiceDialog.Scope.NEAREST_FOR_ALL);
+            }
+            if (places.keySet().stream().anyMatch(file -> !group.contains(file))) {
+                // other files would change
+                offered.add(PlaceChoiceDialog.Scope.CANCEL_ALL);
             }
             final Optional<PlaceChoiceDialog.Choice> choice = PlaceChoiceDialog.show(stage, group, candidates,
-                    previewOf(group.get(0)), i < groups.size() - 1);
+                    previewOf(group.get(0)), offered);
             if (choice.isEmpty()) {
                 group.forEach(places::remove);
-            } else if (choice.get().scope() == PlaceChoiceDialog.Scope.NEAREST_FOR_ALL) {
-                // the best answers are in places already - not counted as chosen, like a run without dialog
-                break;
-            } else {
-                group.forEach(file -> places.put(file, choice.get().place()));
-                chosen.addAll(group);
-                if (choice.get().scope() == PlaceChoiceDialog.Scope.FOR_ALL) {
-                    forAll = choice.get();
+                continue;
+            }
+            final Place place = choice.get().place();
+            switch (choice.get().scope()) {
+                case CANCEL_ALL -> {
+                    chosen.clear();
+                    return null;
+                }
+                case NEAREST_FOR_ALL -> {
+                    // the best answers are in places already - not counted as chosen, like a run without dialog
+                    return places;
+                }
+                case FOR_ALL -> {
+                    places.replaceAll((file, found) -> chosen.contains(file) ? found : place);
+                    chosen.addAll(places.keySet());
+                    return places;
+                }
+                case THIS -> {
+                    group.forEach(file -> places.put(file, place));
+                    chosen.addAll(group);
                 }
             }
         }

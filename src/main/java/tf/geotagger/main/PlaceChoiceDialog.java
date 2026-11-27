@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
@@ -71,12 +72,10 @@ final class PlaceChoiceDialog {
      * What the user chose.
      *
      * @param place the place - as chosen in the list, with the edited state, city and sublocation; for NEAREST_FOR_ALL
-     * the first entry of the list as it came
+     * the first entry of the list as it came; null for CANCEL_ALL
      * @param scope where the choice applies
-     * @param selected the place selected in the list, without the edits - "Use for all" compares other groups with it
-     * (plan 11)
      */
-    record Choice(Place place, Scope scope, Place selected) {
+    record Choice(Place place, Scope scope) {
     }
 
     /**
@@ -85,10 +84,12 @@ final class PlaceChoiceDialog {
     enum Scope {
         /** these files */
         THIS,
-        /** "Use for all": these files and the rest of the run, where the chosen city is near as well */
+        /** "Use for all": these files and all files of the run not decided in a dialog yet (user decision 27.11.2026) */
         FOR_ALL,
         /** "Nearest for all": these files and the rest of the run get their best answer, no more dialogs (plan 7) */
-        NEAREST_FOR_ALL
+        NEAREST_FOR_ALL,
+        /** "Cancel all": no file of the run changes, no more dialogs (user decision 27.11.2026) */
+        CANCEL_ALL
     }
 
     private PlaceChoiceDialog() {
@@ -101,11 +102,12 @@ final class PlaceChoiceDialog {
      * @param files files with these places nearby - the first one is shown
      * @param candidates places to choose from, best answer first
      * @param preview preview of the first file - shown when ready, empty shows nothing
-     * @param offerForAll true if more files with several places nearby follow in this run
+     * @param offered the buttons for the rest of the run to show: FOR_ALL, NEAREST_FOR_ALL, CANCEL_ALL - "Use" and
+     * "Cancel" are always there
      * @return the choice - empty on "Cancel" / Esc
      */
     static Optional<Choice> show(Window owner, List<MediaFile> files, List<NearbyPlace> candidates,
-            CompletableFuture<Optional<Preview>> preview, boolean offerForAll) {
+            CompletableFuture<Optional<Preview>> preview, Set<Scope> offered) {
         final Stage stage = new Stage();
         final AtomicReference<Choice> result = new AtomicReference<>();
 
@@ -173,32 +175,46 @@ final class PlaceChoiceDialog {
         // like GeoSetter's "always the nearest" - for this run only, the preference stays (user decision 19.11.2026)
         final Button nearestForAll = new Button("Nearest for all");
         nearestForAll.setId("placeChoiceNearestForAll");
+        // Esc: like "Cancel", only these files (user decision 27.11.2026)
         final Button cancel = new Button("Cancel");
         cancel.setId("placeChoiceCancel");
         cancel.setCancelButton(true);
+        final Button cancelAll = new Button("Cancel all");
+        cancelAll.setId("placeChoiceCancelAll");
         use.setOnAction(event -> {
-            result.set(new Choice(edited(list, state, city, sublocation), Scope.THIS, selected(list).place()));
+            result.set(new Choice(edited(list, state, city, sublocation), Scope.THIS));
             stage.close();
         });
         useForAll.setOnAction(event -> {
-            result.set(new Choice(edited(list, state, city, sublocation), Scope.FOR_ALL, selected(list).place()));
+            result.set(new Choice(edited(list, state, city, sublocation), Scope.FOR_ALL));
             stage.close();
         });
         nearestForAll.setOnAction(event -> {
-            result.set(new Choice(candidates.get(0).place(), Scope.NEAREST_FOR_ALL, candidates.get(0).place()));
+            result.set(new Choice(candidates.get(0).place(), Scope.NEAREST_FOR_ALL));
             stage.close();
         });
         cancel.setOnAction(event -> stage.close());
+        cancelAll.setOnAction(event -> {
+            result.set(new Choice(null, Scope.CANCEL_ALL));
+            stage.close();
+        });
         ButtonBar.setButtonData(use, ButtonBar.ButtonData.OK_DONE);
         ButtonBar.setButtonData(useForAll, ButtonBar.ButtonData.OTHER);
         ButtonBar.setButtonData(nearestForAll, ButtonBar.ButtonData.OTHER);
         ButtonBar.setButtonData(cancel, ButtonBar.ButtonData.CANCEL_CLOSE);
+        ButtonBar.setButtonData(cancelAll, ButtonBar.ButtonData.CANCEL_CLOSE);
         final ButtonBar buttons = new ButtonBar();
         buttons.getButtons().add(use);
-        if (offerForAll) {
-            buttons.getButtons().addAll(useForAll, nearestForAll);
+        if (offered.contains(Scope.FOR_ALL)) {
+            buttons.getButtons().add(useForAll);
+        }
+        if (offered.contains(Scope.NEAREST_FOR_ALL)) {
+            buttons.getButtons().add(nearestForAll);
         }
         buttons.getButtons().add(cancel);
+        if (offered.contains(Scope.CANCEL_ALL)) {
+            buttons.getButtons().add(cancelAll);
+        }
 
         final VBox right = new VBox(8, fields, new Label("Choose state, city and sublocation:"), list, edits, buttons);
         right.setPrefWidth(460);

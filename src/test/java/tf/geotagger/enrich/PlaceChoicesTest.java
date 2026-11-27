@@ -62,46 +62,4 @@ class PlaceChoicesTest {
 
         assertEquals(List.of(List.of(a, c), List.of(b)), PlaceChoices.groups(choices));
     }
-
-    @Test
-    void useForAllOnlyWhereThePlaceIsNearby() {
-        // chosen and edited in the dialog: el Raval, typed sublocation "Sant Antoni"
-        final Place chosen = new Place("ES", "Spanien", "Katalonien", "Barcelona", "Sant Antoni");
-
-        assertEquals(chosen, PlaceChoices.forOtherGroup(chosen, List.of(BARCELONA.get(1), BARCELONA.get(0))));
-        // a district of Barcelona must never land on photos from Rome
-        assertEquals(ROME.get(0).place(), PlaceChoices.forOtherGroup(chosen, ROME));
-    }
-
-    @Test
-    void sameCityNameInAnotherStateIsNoMatch() {
-        // plan 8: there are many San Martinos in Italy - the name alone is no match
-        final Place chosen = new Place("IT", "Italien", "Trentino-Südtirol", "San Martino", "Centro");
-        final List<NearbyPlace> tuscany = List.of(
-                new NearbyPlace(new Place("IT", "Italien", "Toskana", "San Martino", null), 0.4),
-                new NearbyPlace(new Place("IT", "Italien", "Toskana", "Pisa", null), 2.0));
-
-        // the best answer of the other group, not the choice from Trentino
-        assertEquals(tuscany.get(1).place(), PlaceChoices.forOtherGroup(chosen, List.of(tuscany.get(1), tuscany.get(0))));
-    }
-
-    @Test
-    void editedRegionStillMatchesOtherGroups() {
-        // plan 11: the region was edited in the dialog - other groups are matched with the place chosen in the list,
-        // and get the edited values
-        final Place selected = BARCELONA.get(1).place();
-        final Place chosen = new Place("ES", "Spanien", "Catalunya", "Barcelona", "Sant Antoni");
-
-        assertEquals(chosen, PlaceChoices.forOtherGroup(chosen, selected, List.of(BARCELONA.get(1), BARCELONA.get(0))));
-        assertEquals(ROME.get(0).place(), PlaceChoices.forOtherGroup(chosen, selected, ROME));
-    }
-
-    @Test
-    void matchingIgnoresCase() {
-        final Place selected = new Place("es", "Spanien", "KATALONIEN", "barcelona", null);
-        final Place chosen = new Place("es", "Spanien", "Katalonien", "Barcelona", "Gràcia");
-
-        assertEquals(new Place("ES", "Spanien", "Katalonien", "Barcelona", "Gràcia"),
-                PlaceChoices.forOtherGroup(chosen, selected, BARCELONA));
-    }
 }

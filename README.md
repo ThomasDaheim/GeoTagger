@@ -36,7 +36,7 @@ Work in progress. Available so far:
   * the points of the selected tracks with time, coordinates, distance and elevation - selecting one centres the map and marks it with a circle
 * "Find place": country code, country, state, city and sublocation from the coordinates with [GeoNames](https://www.geonames.org) (free user account) or [Mapbox](https://www.mapbox.com) (access token) - set in the preferences, together with the language of the names
   * for the selected files (their place is overwritten), or without selection for all listed files without place
-  * several districts or places nearby (GeoNames): a window to choose like GeoSetter's, with distances and editable fields - "Use for all" for the rest of the run, "Nearest for all" for no more questions in this run
+  * several districts or places nearby (GeoNames): a window to choose like GeoSetter's, with distances and editable fields - "Use for all" gives the values to all files of the run not decided yet, "Nearest for all" for no more questions in this run, "Cancel all" stops the run without changing any file
   * one request per ~100 m cell, cached for the session; one undo step per run
   * "Check" in the preferences tries the service with the values typed in
 * "Find altitude": altitude from the coordinates - from local SRTM files (.hgt), the gaps from [openrouteservice](https://openrouteservice.org) (API key), or only one of the two - set in the preferences
