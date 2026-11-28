@@ -61,13 +61,15 @@ final class AboutDialog {
     static Stage show(Window owner, String exifToolText, Consumer<String> openUrl) {
         final Stage stage = new Stage();
 
-        final ImageView icon = new ImageView(AppInfo.icons().get(AppInfo.icons().size() - 2));
+        // the largest icon, scaled down - sharp also with 150 % or 200 % Windows scaling
+        final ImageView icon = new ImageView(AppInfo.icons().isEmpty() ? null : AppInfo.icons().getLast());
         icon.setFitWidth(96);
         icon.setFitHeight(96);
+        icon.setSmooth(true);
         final Label version = new Label(GeoTaggerManager.TITLE + " " + AppInfo.version());
         version.setId("aboutVersion");
         version.setStyle("-fx-font-size: 18px; -fx-font-weight: bold;");
-        final Label description = new Label("Sets coordinates, place, altitude and time of photos and videos - "
+        final Label description = new Label("Sets coordinates, place, altitude and time zone of photos and videos - "
                 + "a replacement for the parts of GeoSetter that are still needed.");
         description.setWrapText(true);
         final Label copyright = new Label("Copyright (c) 2026 Thomas Feuster - BSD 3-Clause License");

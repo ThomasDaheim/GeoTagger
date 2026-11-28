@@ -276,8 +276,10 @@ class WikiScreenshots {
         pause(2000);
         save(snapshot(stage.getScene()), "main-window.png");
 
-        // filters: "Coordinates" once - files with coordinates
+        // filters: "Coordinates" twice - the first click gives "Without coordinates", the second "With coordinates", so
+        // that the file of the open popup stays in the list
         final ButtonBase firstFilter = (ButtonBase) robot.lookup("#filterBox").queryAs(HBox.class).getChildren().get(0);
+        robot.interact(firstFilter::fire);
         robot.interact(firstFilter::fire);
         pause(500);
         save(crop(snapshot(stage.getScene()), 0, 0, 1500, 360), "filters.png");

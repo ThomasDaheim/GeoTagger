@@ -331,6 +331,8 @@ tasks.register('wikiScreenshots', Test) {
     }
     mustRunAfter 'test'
     systemProperty 'geotagger.wikiScreenshots.dir', wikiScreenshotsDir.get().asFile.absolutePath
+    // the sample is in Barcelona in May: the camera shows its local time - the same on every machine (final review)
+    systemProperty 'user.timezone', 'Europe/Madrid'
     // the screenshots are the result, there is nothing to be up to date
     outputs.upToDateWhen { false }
 }
