@@ -83,6 +83,7 @@ public class GeoTaggerManager extends Application {
         myStage.setX(left);
         myStage.setY(top);
         myStage.setTitle(TITLE);
+        AppInfo.setIcons(myStage);
         new JMetro(Style.LIGHT).setScene(myStage.getScene());
         // our own styles after JMetro, so that they win
         myStage.getScene().getStylesheets().add(STYLESHEET);

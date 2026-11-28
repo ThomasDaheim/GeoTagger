@@ -118,6 +118,23 @@ class GeoTaggerUiTest {
     }
 
     @Test
+    void windowsHaveTheIcon(FxRobot robot) throws TimeoutException {
+        // plan 13: the GeoTagger icon in all sizes - main window and own dialogs
+        assertEquals(AppInfo.icons().size(), stage.getIcons().size());
+        loadThreeImages(robot);
+        robot.interact(() -> robot.lookup("#mediaTable").queryTableView().getSelectionModel().select(0));
+
+        UiTestSupport.openEditDialogWithButton(robot);
+
+        final Stage edit = (Stage) robot.lookup("#editOk").query().getScene().getWindow();
+        try {
+            assertEquals(AppInfo.icons().size(), edit.getIcons().size());
+        } finally {
+            robot.interact(edit::close);
+        }
+    }
+
+    @Test
     void dragAndDropStartsOnlyOnAFile(FxRobot robot) throws TimeoutException {
         // a drag in the header resizes or moves columns (user feedback: resizing moved the column instead) - checked
         // without a real drag: the robot sometimes hangs for minutes in the drag & drop loop of Windows

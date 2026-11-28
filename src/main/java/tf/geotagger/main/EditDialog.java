@@ -99,6 +99,7 @@ final class EditDialog {
         stage.setScene(scene);
         stage.setTitle("Edit " + files.size() + (files.size() == 1 ? " file" : " files"));
         stage.initOwner(owner);
+        AppInfo.setIcons(stage);
         stage.initModality(Modality.WINDOW_MODAL);
         stage.setResizable(false);
         stage.showAndWait();

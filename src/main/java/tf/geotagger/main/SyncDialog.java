@@ -207,6 +207,7 @@ final class SyncDialog {
     static Optional<SyncOutcome> show(Window owner, SyncInput input) {
         final SyncDialog dialog = new SyncDialog(input);
         dialog.stage.initOwner(owner);
+        AppInfo.setIcons(dialog.stage);
         dialog.stage.initModality(Modality.WINDOW_MODAL);
         dialog.clock.setCycleCount(Animation.INDEFINITE);
         dialog.clock.play();

@@ -229,6 +229,7 @@ final class PlaceChoiceDialog {
         final String name = files.get(0).path().getFileName().toString();
         stage.setTitle("Choose place - " + name + (files.size() > 1 ? " (+" + (files.size() - 1) + ")" : ""));
         stage.initOwner(owner);
+        AppInfo.setIcons(stage);
         stage.initModality(Modality.WINDOW_MODAL);
         stage.showAndWait();
         return Optional.ofNullable(result.get());

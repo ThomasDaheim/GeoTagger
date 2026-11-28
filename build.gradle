@@ -32,7 +32,8 @@ plugins {
 }
 
 group = 'tf.GeoTagger'
-version = '0.1'
+// release 1.0 (plan 13) - shown in "About GeoTagger" via geotagger.properties
+version = '1.0'
 description = 'GeoTagger - JavaFX replacement for the parts of GeoSetter that are still needed'
 
 // classifier of the platform specific JavaFX jars (win / mac / linux)
@@ -157,6 +158,16 @@ def jvmFlags = ['--add-modules', 'javafx.controls,javafx.graphics,javafx.base,ja
                 '--enable-native-access', 'javafx.web',
                 '--enable-native-access', 'ALL-UNNAMED',
     ]
+
+// the version for "About GeoTagger" (plan 13) - a resource, so that it is there for gradlew run and the tests as well,
+// which don't use the jar and its manifest
+def appVersion = version
+tasks.named('processResources', ProcessResources) {
+    inputs.property('appVersion', appVersion)
+    filesMatching('geotagger.properties') {
+        expand(version: appVersion)
+    }
+}
 
 application {
     mainClass = 'tf.geotagger.main.GeoTaggerManager'

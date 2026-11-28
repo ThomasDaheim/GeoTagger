@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 128 128">
+  <!-- GeoTagger icon (draft C, chosen 28.11.2026): map grid, track, photo and pin - in the style of GPXEditor's icon -->
+  <rect x="4" y="4" width="120" height="120" rx="22" fill="#FCF1DD" stroke="#2F3A40" stroke-width="6"/>
+  <g stroke="#2F3A40" stroke-width="3">
+    <line x1="36" y1="8" x2="36" y2="120"/>
+    <line x1="64" y1="8" x2="64" y2="120"/>
+    <line x1="92" y1="8" x2="92" y2="120"/>
+    <line x1="8" y1="36" x2="120" y2="36"/>
+    <line x1="8" y1="64" x2="120" y2="64"/>
+    <line x1="8" y1="92" x2="120" y2="92"/>
+  </g>
+  <polyline points="10,104 40,88 58,100 86,66 118,56" fill="none" stroke="#3E8ED0" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="rotate(-8 56 72)">
+    <rect x="24" y="44" width="62" height="60" rx="3" fill="#FFFFFF" stroke="#2F3A40" stroke-width="4"/>
+    <rect x="31" y="51" width="48" height="36" fill="#CFE8F7"/>
+    <circle cx="41" cy="60" r="5" fill="#F6C343"/>
+    <polygon points="31,87 47,66 57,78 65,70 79,87" fill="#3AA655"/>
+  </g>
+  <g transform="translate(84,60)">
+    <path d="M0 0 C -6 -10 -14 -18 -14 -30 A14 14 0 1 1 14 -30 C14 -18 6 -10 0 0Z" fill="#E8514A" stroke="#2F3A40" stroke-width="4" stroke-linejoin="round"/>
+    <circle cx="0" cy="-30" r="5" fill="#FFFFFF"/>
+  </g>
+</svg>

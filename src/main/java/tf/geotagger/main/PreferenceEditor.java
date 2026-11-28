@@ -104,6 +104,7 @@ public class PreferenceEditor extends AbstractStage {
 
     private void initViewer() {
         setTitle(GeoTaggerManager.TITLE + " - Preferences");
+        AppInfo.setIcons(this);
         initModality(Modality.APPLICATION_MODAL);
         new JMetro(Style.LIGHT).setScene(getScene());
 
