@@ -38,6 +38,7 @@ import org.junit.platform.suite.api.SuiteDisplayName;
 @SuiteDisplayName("All non-UI tests")
 @SelectPackages("tf.geotagger")
 @ExcludePackages("tf.geotagger.testsuites")
-@ExcludeTags("UI")
+// the screenshots of the wiki (plan 13) aren't tests - gradlew wikiScreenshots
+@ExcludeTags({"UI", "Screenshots"})
 public class NonUITests {
 }

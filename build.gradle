@@ -240,7 +240,7 @@ tasks.withType(Test).configureEach {
 tasks.named('test', Test) {
     useJUnitPlatform {
         if (!testsFiltered) {
-            excludeTags 'UI'
+            excludeTags 'UI', 'Screenshots'
             excludeEngines 'junit-platform-suite'
         }
     }
@@ -313,4 +313,23 @@ tasks.register('uiTest', Test) {
 tasks.register('uiTestScreen', Test) {
     description = 'Runs the UI tests on the screen - opens windows, keep hands off mouse and keyboard.'
     configureUiTests(it)
+}
+
+// screenshots for the wiki (plan 13): gradlew wikiScreenshots -> build/wiki-screenshots/images/*.png
+// on the screen, with a generated sample folder - NOT a test: the map loads its tiles from OpenStreetMap, so it never
+// runs in test, uiTest or uiTestScreen (tag "Screenshots")
+def wikiScreenshotsDir = layout.buildDirectory.dir('wiki-screenshots')
+tasks.register('wikiScreenshots', Test) {
+    group = 'documentation'
+    description = 'Creates the screenshots of the wiki - opens windows, keep hands off mouse and keyboard; needs the internet for the map.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'Screenshots'
+        excludeEngines 'junit-platform-suite'
+    }
+    mustRunAfter 'test'
+    systemProperty 'geotagger.wikiScreenshots.dir', wikiScreenshotsDir.get().asFile.absolutePath
+    // the screenshots are the result, there is nothing to be up to date
+    outputs.upToDateWhen { false }
 }
