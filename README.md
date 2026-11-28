@@ -19,7 +19,7 @@ There is no installer yet - GeoTagger is built from the sources (details in the 
 
 1. JDK 25 and [ExifTool](https://exiftool.org) (the Windows executable)
 2. `gradlew build` in [JavaHelper](https://github.com/ThomasDaheim/JavaHelper), [ExifToolHelper](https://github.com/ThomasDaheim/ExifToolHelper) and [GeoHelper](https://github.com/ThomasDaheim/GeoHelper), then in GeoTagger
-3. start `build\install\GeoTagger\bin\GeoTagger.bat` - at the first start GeoTagger looks for ExifTool on the PATH, otherwise it asks for it in the preferences
+3. start `build\install\GeoTagger\bin\GeoTagger.bat` - at the first start GeoTagger looks for ExifTool on the PATH, otherwise it asks for it in the preferences. `GeoTagger.ico` next to it is the icon for a shortcut (shortcut -> Properties -> Change Icon...)
 
 Optional: a free [GeoNames](https://www.geonames.org) user or a [Mapbox](https://www.mapbox.com) token for "Find place", an [openrouteservice](https://openrouteservice.org) key for "Find altitude".
 

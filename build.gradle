@@ -201,6 +201,17 @@ startScripts {
     }
 }
 
+// the icon next to the start scripts - a shortcut to bin\GeoTagger.bat can use it (Properties -> Change Icon)
+distributions {
+    main {
+        contents {
+            from('src/main/resources/icon/GeoTagger.ico') {
+                into 'bin'
+            }
+        }
+    }
+}
+
 // after each build the runnable distribution under build/install/GeoTagger is up to date - same as GPXEditor
 tasks.named('build') {
     finalizedBy 'installDist'
