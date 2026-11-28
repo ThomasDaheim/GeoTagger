@@ -26,6 +26,8 @@
  */
 package tf.geotagger.main;
 
+import java.io.IOException;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -34,14 +36,28 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HelpLinksTest {
     @Test
-    void withoutHostServicesTheUrlIsShown() {
-        // plan 13: no browser to open - the user gets the address instead of nothing
+    void withoutBrowserTheUrlIsShown() {
+        // final review of plan 13: JavaFX's HostServices swallow every error - the browser call itself has to report
+        // that it failed, then the user gets the address instead of nothing
         final List<String> messages = new ArrayList<>();
 
-        HelpLinks.open(null, HelpLinks.WIKI_URL, messages::add);
+        HelpLinks.open(uri -> {
+            throw new IOException("no browser");
+        }, HelpLinks.WIKI_URL, messages::add);
 
         assertEquals(1, messages.size());
         assertTrue(messages.get(0).contains(HelpLinks.WIKI_URL), messages.get(0));
+    }
+
+    @Test
+    void browserGetsTheUrl() {
+        final List<URI> browsed = new ArrayList<>();
+        final List<String> messages = new ArrayList<>();
+
+        HelpLinks.open(browsed::add, HelpLinks.WIKI_URL, messages::add);
+
+        assertEquals(List.of(URI.create(HelpLinks.WIKI_URL)), browsed);
+        assertTrue(messages.isEmpty());
     }
 
     @Test

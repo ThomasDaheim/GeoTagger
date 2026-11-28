@@ -26,10 +26,12 @@
  */
 package tf.geotagger.main;
 
+import java.awt.Desktop;
+import java.io.IOException;
+import java.net.URI;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import javafx.application.HostServices;
 
 /**
  * Web pages of the help button (plan 13) and how they are opened.
@@ -44,25 +46,45 @@ final class HelpLinks {
 
     private static final Logger LOGGER = Logger.getLogger(HelpLinks.class.getName());
 
+    /**
+     * Opens a page in a browser - and says so if it can't.
+     */
+    @FunctionalInterface
+    interface Browser {
+        /**
+         * @param uri the page
+         * @throws IOException if no browser can show it
+         */
+        void browse(URI uri) throws IOException;
+    }
+
+    /**
+     * The default browser of the system. Not JavaFX's HostServices: they swallow every error, nobody would learn that
+     * nothing opened (final review of plan 13).
+     */
+    static final Browser DESKTOP = uri -> {
+        if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+            throw new IOException("No browser available");
+        }
+        Desktop.getDesktop().browse(uri);
+    };
+
     private HelpLinks() {
     }
 
     /**
-     * Opens a page in the default browser.
+     * Opens a page in a browser.
      *
-     * @param hostServices opens the page - null if there is none (e.g. not started as an Application)
+     * @param browser opens the page
      * @param url the page
      * @param message shows a text to the user - gets the address if the page can't be opened
      */
-    static void open(HostServices hostServices, String url, Consumer<String> message) {
-        if (hostServices != null) {
-            try {
-                hostServices.showDocument(url);
-                return;
-            } catch (RuntimeException ex) {
-                LOGGER.log(Level.WARNING, "Can't open " + url, ex);
-            }
+    static void open(Browser browser, String url, Consumer<String> message) {
+        try {
+            browser.browse(URI.create(url));
+        } catch (IOException | RuntimeException ex) {
+            LOGGER.log(Level.WARNING, "Can't open " + url, ex);
+            message.accept("Please open " + url + " in your browser.");
         }
-        message.accept("Please open " + url + " in your browser.");
     }
 }

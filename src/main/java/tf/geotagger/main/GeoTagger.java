@@ -319,7 +319,7 @@ public class GeoTagger implements Initializable {
     private Consumer<Path> openFile = this::openWithDefaultApplication;
     private HostServices hostServices;
     // plan 13: web pages of the help button - UI tests set a fake
-    private Consumer<String> openUrl = url -> HelpLinks.open(hostServices, url, text -> ShowAlerts.getInstance()
+    private Consumer<String> openUrl = url -> HelpLinks.open(HelpLinks.DESKTOP, url, text -> ShowAlerts.getInstance()
             .showAlert(Alert.AlertType.INFORMATION, GeoTaggerManager.TITLE, "Online help", text));
     // shown in "About GeoTagger" - read when ExifTool starts, so that About never waits for it
     private String exifToolText = "ExifTool not found";
