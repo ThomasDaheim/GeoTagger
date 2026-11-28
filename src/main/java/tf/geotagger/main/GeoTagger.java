@@ -318,6 +318,11 @@ public class GeoTagger implements Initializable {
     private Consumer<Path> showInExplorer = GeoTagger::showInWindowsExplorer;
     private Consumer<Path> openFile = this::openWithDefaultApplication;
     private HostServices hostServices;
+    // plan 13: web pages of the help button - UI tests set a fake
+    private Consumer<String> openUrl = url -> HelpLinks.open(hostServices, url, text -> ShowAlerts.getInstance()
+            .showAlert(Alert.AlertType.INFORMATION, GeoTaggerManager.TITLE, "Online help", text));
+    // shown in "About GeoTagger" - read when ExifTool starts, so that About never waits for it
+    private String exifToolText = "ExifTool not found";
     // "Copy image data" reads all tags with ExifTool - in the background, one file at a time
     private final ExecutorService clipboardReader = Executors.newSingleThreadExecutor(runnable -> {
         final Thread thread = new Thread(runnable, "GeoTagger-clipboard");
@@ -714,6 +719,25 @@ public class GeoTagger implements Initializable {
      */
     void setHostServices(HostServices hostServices) {
         this.hostServices = hostServices;
+    }
+
+    /**
+     * @param openUrl replaces opening a web page of the help button in the browser - for UI tests
+     */
+    void setOpenUrl(Consumer<String> openUrl) {
+        this.openUrl = Objects.requireNonNull(openUrl);
+    }
+
+    // Help -> Online help, F1 (plan 13)
+    @FXML
+    private void showOnlineHelp() {
+        openUrl.accept(HelpLinks.WIKI_URL);
+    }
+
+    // Help -> About GeoTagger (plan 13)
+    @FXML
+    private void showAbout() {
+        AboutDialog.show(stage, exifToolText, url -> openUrl.accept(url));
     }
 
     private void copyCoordinates(MediaFile file) {
@@ -1697,10 +1721,12 @@ public class GeoTagger implements Initializable {
             previewPane.setPreviewProvider(previewProvider);
             imageInfoPane.setExifTool(exifTool);
             openFolderButton.setDisable(false);
-            statusLabel.setText("ExifTool " + version + " - " + executable);
+            exifToolText = "ExifTool " + version + " - " + executable;
+            statusLabel.setText(exifToolText);
             updateButtons();
             return true;
         } catch (ExifToolException | InvalidPathException ex) {
+            exifToolText = "ExifTool not found";
             previewPane.setPreviewProvider(null);
             imageInfoPane.setExifTool(null);
             openFolderButton.setDisable(true);

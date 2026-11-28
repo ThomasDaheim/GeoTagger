@@ -4,6 +4,10 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.MenuButton?>
+<?import javafx.scene.control.MenuItem?>
+<?import javafx.scene.input.KeyCodeCombination?>
+<?import javafx.scene.layout.Pane?>
 <?import javafx.scene.control.ProgressBar?>
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.SplitMenuButton?>
@@ -55,6 +59,16 @@
             </Button>
             <Separator orientation="VERTICAL"/>
             <Button fx:id="preferencesButton" text="Preferences..." onAction="#showPreferences"/>
+            <!-- plan 13: help at the right end -->
+            <Pane HBox.hgrow="ALWAYS"/>
+            <MenuButton fx:id="helpButton" text="Help">
+                <items>
+                    <MenuItem fx:id="onlineHelpItem" text="Online help" onAction="#showOnlineHelp">
+                        <accelerator><KeyCodeCombination code="F1" alt="UP" control="UP" meta="UP" shift="UP" shortcut="UP"/></accelerator>
+                    </MenuItem>
+                    <MenuItem fx:id="aboutItem" text="About GeoTagger" onAction="#showAbout"/>
+                </items>
+            </MenuButton>
         </ToolBar>
     </top>
     <center>
