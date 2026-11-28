@@ -177,6 +177,12 @@ Das Layout ist an GeoSetter angelehnt:
 - **Rechts unten:** GPX-Sektion. Links die Track-Liste mit Häkchen zum Laden und Einblenden sowie „+ GPX“; sein Pfeil zeigt die zuletzt hinzugefügten 10 GPX-Dateien (gelöschte nicht), wie „Open folder…“ die Ordner (Plan 12). Rechts die Punkte der ausgewählten Tracks: Nr., Zeit, Koordinaten, Distanz, Höhe. Ein ausgewählter Punkt zentriert die Karte und bekommt einen magentafarbenen Kreis; ohne Auswahl verschwindet er (Plan 12).
 - **Statusleiste:** „n files (m with coordinates) - k selected“; die Anzahl ungespeicherter Dateien steht auf „Speichern (n)“.
 - **Schrift:** 11 px.
+- **Hilfe, About und Icon (Plan 13, Release 1.0, Wunsch des Nutzers vom 28.11.2026):**
+  - Ganz rechts in der Werkzeugleiste ein Menüknopf „Help“ mit „Online help“ (Anzeige und Taste F1) und „About GeoTagger“. F1 wirkt im Hauptfenster, auch mit dem Fokus auf der Karte; der Knopf bleibt bedienbar, während GeoTagger arbeitet.
+  - „Online help“ öffnet das englische Wiki `https://github.com/ThomasDaheim/GeoTagger/wiki` im Browser, wie bei GPXEditor. Ohne Browser zeigt eine Meldung die Adresse.
+  - „About GeoTagger“: Icon, „GeoTagger 1.0“, ein Satz Beschreibung, „Copyright (c) 2026 Thomas Feuster - BSD 3-Clause License“, ExifTool-Version und -Pfad (beim Start von ExifTool gemerkt, sonst „ExifTool not found“), Java- und JavaFX-Version, Links auf GitHub, das Wiki und exiftool.org; „Close“ oder Esc schließt.
+  - Die Version kommt aus `build.gradle` über die Ressource `geotagger.properties`; ohne sie steht „unknown“ da.
+  - Icon: Kartengitter, blauer Track, schräges Foto und roter Pin im Stil des GPXEditor-Icons (Entwurf C, Wahl des Nutzers); Quelle `docs/icon/GeoTagger.svg`, PNGs in 16 bis 256 px für alle Fenster, dazu eine `.ico` für eine spätere Exe. Eine Exe bzw. ein Installer gehören nicht zu Version 1.0 (Entscheidung des Nutzers).
 
 Aktionen der Werkzeugleiste wirken auf die Auswahl. Ist nichts ausgewählt, wirken sie auf alle gefilterten Dateien, für die die Aktion sinnvoll ist. „Ort ermitteln“ läuft zum Beispiel über alle Dateien mit Koordinaten, aber ohne Ort. Mit Auswahl überschreibt die Aktion vorhandene Werte der ausgewählten Dateien (Entscheidung vom 15.11.2026). Ausnahme: „Edit…“ braucht immer eine Auswahl.
 
@@ -294,6 +300,7 @@ Nach dem Laden eines Ordners ist die Karte auf alle Dateien eingepasst. Die erst
 - **UI-Tests mit TestFX:** markiert mit `@Tag("UI")`, laufen über `gradlew uiTest` oder die Suite `UITests`. Abgedeckt sind die Abläufe ohne native Dialoge, z. B. Ordner laden, Filter, Bearbeiten, Undo/Redo und Speichern. Sie öffnen echte Fenster, Maus und Tastatur bleiben währenddessen unberührt.
 - **Manuell bleiben:** native Datei- und Ordnerdialoge, Rückfragen per `Alert`, das Aussehen der Vorschau und später die Karte (WebView), dazu ein Durchgang mit einer echten Sammlung.
 - **Testsammlungen:** `gradlew test` bzw. die Suite `NonUITests` laufen ohne UI. Alle Tests nutzen einen eigenen Preferences-Knoten (`tf/geotagger/test`), die echten Einstellungen bleiben unberührt.
+- **Screenshots für das Wiki (Plan 13):** `gradlew wikiScreenshots` erzeugt einen Beispielordner mit gemalten Bildern in Barcelona und einer GPX-Datei, öffnet ihn auf dem Bildschirm und speichert Hauptfenster, Menüs und Dialoge unter `build/wiki-screenshots/images`. Keine privaten Fotos und keine privaten Pfade (ExifTool erscheint als `C:\Tools\exiftool.exe`). Es ist kein Test (Tag `Screenshots`): Die Karte lädt ihre Kacheln aus dem Netz, deshalb läuft es nie mit `test`, `uiTest` oder `uiTestScreen`.
 
 ## Mögliche nächste Schritte
 

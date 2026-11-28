@@ -13,6 +13,7 @@
 //   gradlew build  -> compile + test
 //   gradlew run    -> start GeoTagger
 //   gradlew uiTest -> UI tests (TestFX) without screen; uiTestScreen on the screen - see the section "Tests" below
+//   gradlew wikiScreenshots -> screenshots for the wiki (plan 13), on the screen
 //
 // How JavaFX is wired - same approach as GPXEditor (GeoTagger is non-modular, i.e. runs from the classpath)
 //   - compile: JavaFX jars on the classpath are sufficient

@@ -1,5 +1,7 @@
 # GeoTagger
-JavaFX application to geotag photos and videos
+JavaFX application to geotag photos and videos - version 1.0
+
+Help: the [GeoTagger wiki](https://github.com/ThomasDaheim/GeoTagger/wiki) - also "Help" -> "Online help" (F1) in GeoTagger.
 
 And why would anyone need a new geotagger?
 
@@ -11,9 +13,19 @@ My working horse for this job, GeoSetter 4.0.49, isn't maintained anymore. GeoTa
 
 All metadata is read and written with [ExifTool](https://exiftool.org) - one long running process via [ExifToolHelper](https://github.com/ThomasDaheim/ExifToolHelper).
 
-## Status
+## Installation
 
-Work in progress. Available so far:
+There is no installer yet - GeoTagger is built from the sources (details in the wiki, page [Installation](https://github.com/ThomasDaheim/GeoTagger/wiki/Installation)):
+
+1. JDK 25 and [ExifTool](https://exiftool.org) (the Windows executable)
+2. `gradlew build` in [JavaHelper](https://github.com/ThomasDaheim/JavaHelper), [ExifToolHelper](https://github.com/ThomasDaheim/ExifToolHelper) and [GeoHelper](https://github.com/ThomasDaheim/GeoHelper), then in GeoTagger
+3. start `build\install\GeoTagger\bin\GeoTagger.bat` - at the first start GeoTagger looks for ExifTool on the PATH, otherwise it asks for it in the preferences
+
+Optional: a free [GeoNames](https://www.geonames.org) user or a [Mapbox](https://www.mapbox.com) token for "Find place", an [openrouteservice](https://openrouteservice.org) key for "Find altitude".
+
+## Features
+
+Version 1.0:
 
 * open a folder (optionally with subfolders), recently used folders - the list fills while the metadata is read; switching "Include subfolders" reads only the new files or just removes those of the subfolders
 * file list with the values as columns - coordinates like GeoSetter (`N46°40'48.05"; E11°5'28.61"`), changed values in orange, columns can be hidden
@@ -51,6 +63,7 @@ Work in progress. Available so far:
   * camera time zone suggested from the maker notes of the camera files (Canon) or OffsetTimeOriginal - the dialog tells where it comes from; additional offset with a live camera clock to compare with the camera display
   * preview that updates with every change: matched (green), large gap (orange), no match (grey); interpolation or nearest point, maximum time difference, altitude and time zone from the track
   * one undo step, the map shows the files afterwards; the last parameters (all but the time zone) are remembered
+* "Help": "Online help" (F1) opens the [wiki](https://github.com/ThomasDaheim/GeoTagger/wiki), "About GeoTagger" shows version, license and the ExifTool in use
 
 Planned next: replacing GeoSetter in the image workflow (see the spec, "Ablösung von GeoSetter"). The time zone isn't derived from the coordinates - it comes from the file, the track sync or the edit dialog.
 
@@ -67,4 +80,5 @@ Planned next: replacing GeoSetter in the image workflow (see the spec, "Ablösun
   * Suites for the IDE: tf.geotagger.testsuites.NonUITests and UITests.
   * Tests use their own preferences node, the real settings stay untouched.
   * Real camera files for the round trip test go into src/test/resources/samples - they are git-ignored.
+* Note on the wiki: "gradlew wikiScreenshots" creates its screenshots under build/wiki-screenshots/images - from a generated sample folder in Barcelona, on the screen (hands off), with the internet for the map tiles. It is no test and never runs with the tests. The icon is docs/icon/GeoTagger.svg; docs/icon/make-icons.ps1 renders the PNGs and the ICO from it.
 * Note on design: specification and implementation plans are in docs/superpowers.
