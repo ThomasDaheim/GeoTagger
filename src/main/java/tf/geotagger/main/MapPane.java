@@ -91,9 +91,12 @@ public class MapPane extends StackPane {
     private final MenuItem copyCoordinatesItem = menuItem("mapCopyCoordinatesItem", "Copy coordinates");
     private final MenuItem copyImageDataItem = menuItem("mapCopyImageDataItem", "Copy image data");
     private final SeparatorMenuItem copySeparator = new SeparatorMenuItem();
+    // manual check 28.11.2026: pasting for the selected files, like in the file list
+    private final MenuItem pasteDataItem = menuItem("mapPasteDataItem", "Paste data");
     private MediaFile menuFile;
     private Consumer<MediaFile> onCopyCoordinates = file -> { };
     private Consumer<MediaFile> onCopyImageData = file -> { };
+    private Runnable onPasteData = () -> { };
     private Runnable onZoomToAll = () -> { };
     private Function<MediaFile, MapPopup> popupContent = file -> new MapPopup(file.path().getFileName().toString(), List.of(), List.of());
     private BiConsumer<MediaFile, String> onPopupLink = (file, link) -> { };
@@ -222,7 +225,8 @@ public class MapPane extends StackPane {
                 onCopyImageData.accept(menuFile);
             }
         });
-        contextMenu.getItems().addAll(copyCoordinatesItem, copyImageDataItem, copySeparator, setPositionHere,
+        pasteDataItem.setOnAction(event -> onPasteData.run());
+        contextMenu.getItems().addAll(copyCoordinatesItem, copyImageDataItem, copySeparator, setPositionHere, pasteDataItem,
                 new SeparatorMenuItem(), zoomToAllItem, zoomToSelectedItem, showImageInfoItem, selectNearbyMenu);
         final WebView webView = mapView.getWebView();
         webView.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
@@ -263,6 +267,8 @@ public class MapPane extends StackPane {
         final int count = selected.size();
         setPositionHere.setText("Set position of " + count + (count == 1 ? " file" : " files") + " here");
         setPositionHere.setDisable(count == 0 || position == null);
+        pasteDataItem.setText("Paste data to " + count + (count == 1 ? " file" : " files"));
+        pasteDataItem.setDisable(count == 0);
         zoomToSelectedItem.setDisable(selected.stream().noneMatch(MediaFile::hasCoordinates));
         showImageInfoItem.setDisable(count != 1 || !selected.get(0).hasCoordinates());
         selectNearbyMenu.setDisable(position == null);
@@ -285,6 +291,14 @@ public class MapPane extends StackPane {
      */
     void setOnCopyImageData(Consumer<MediaFile> handler) {
         onCopyImageData = Objects.requireNonNull(handler);
+    }
+
+    /**
+     * @param handler "Paste data to n files" of the map menu - pastes the clipboard to the selected files, like the
+     * file list does (manual check 28.11.2026)
+     */
+    void setOnPasteData(Runnable handler) {
+        onPasteData = Objects.requireNonNull(handler);
     }
 
     /**

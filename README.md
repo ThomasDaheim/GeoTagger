@@ -28,7 +28,7 @@ Work in progress. Available so far:
 * context menu of the file list: copy coordinates (e.g. for Google Maps), copy image data (GeoTagger's values and all ExifTool tags), paste data to the selected files (coordinates and place, also plain coordinates like `45.535, 9.233`; one undo step), invert selection, select nearby (same position, < 10 m ... < 1000 m), show in Explorer, open with the default application
 * map (Leaflet via [GeoHelper](https://github.com/ThomasDaheim/GeoHelper)) with clustered markers - saved positions blue, changed ones orange, selected files red
   * coordinates of the mouse and of the map center like GPXEditor
-  * context menu: zoom to all / to the selected files, image info as popup (place, camera, exposure, with "Copy image data" and "Select nearby"), select nearby the clicked position
+  * context menu: paste data to the selected files (like in the file list), zoom to all / to the selected files, image info as popup (place, camera, exposure, with "Copy image data" and "Select nearby"), select nearby the clicked position
   * set positions by dragging files from the list onto the map, by "Set position of n files here" (right click) or by dragging a selected marker
   * right click on a marker: copy its coordinates or image data; clicking a marker selects its file, Ctrl + drag selects all files in the rectangle (with Shift: added to the selection)
 * track list: GPX files of the folder, check to load and show them on the map, "+ GPX" for files from elsewhere, its drop down lists the recently added ones

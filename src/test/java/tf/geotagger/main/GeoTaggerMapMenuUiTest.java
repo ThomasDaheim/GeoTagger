@@ -157,6 +157,30 @@ class GeoTaggerMapMenuUiTest {
         assertTrue(markerItem(fileNamed(robot, "a.jpg"), "mapCopyCoordinatesItem").isVisible());
     }
 
+    @Test
+    void mapMenuPastesToTheSelectedFiles(FxRobot robot) throws TimeoutException {
+        // manual check 28.11.2026: "Paste data" in the map menu too, like in the file list - for the selected files
+        loadImages(robot, new double[] {46.5, 11.5}, new double[] {46.6, 11.6}, new double[] {46.7, 11.7});
+        WaitForAsyncUtils.waitFor(WaitForAsyncUtils.asyncFx(() -> {
+            final ClipboardContent content = new ClipboardContent();
+            content.putString("41.9, 12.5");
+            return Clipboard.getSystemClipboard().setContent(content);
+        }));
+        selectOnly(robot);
+        assertTrue(item(new LatLon(40.0, 5.0), "mapPasteDataItem").isDisable());
+        selectOnly(robot, "a.jpg", "b.jpg");
+
+        final MenuItem paste = item(new LatLon(40.0, 5.0), "mapPasteDataItem");
+        assertEquals("Paste data to 2 files", paste.getText());
+        fire(robot, paste);
+
+        for (String name : List.of("a.jpg", "b.jpg")) {
+            assertEquals(41.9, fileNamed(robot, name).latitude(), 1e-9, name);
+            assertEquals(12.5, fileNamed(robot, name).longitude(), 1e-9, name);
+        }
+        assertEquals(46.7, fileNamed(robot, "c.jpg").latitude(), 1e-9);
+    }
+
     // the id of the marker at the middle of the element the script returns - like a right click there
     private Optional<String> markerIdAt(String elementCenterScript) {
         final String center = String.valueOf(js(elementCenterScript));
