@@ -33,8 +33,7 @@ plugins {
 }
 
 group = 'tf.GeoTagger'
-// release 1.0 (plan 13) - shown in "About GeoTagger" via geotagger.properties
-version = '1.0'
+version = '1.1'
 description = 'GeoTagger - JavaFX replacement for the parts of GeoSetter that are still needed'
 
 // classifier of the platform specific JavaFX jars (win / mac / linux)
