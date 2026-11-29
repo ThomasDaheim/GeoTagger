@@ -25,6 +25,8 @@
  */
 package tf.geotagger.enrich;
 
+import tf.geo.service.ElevationSource;
+
 /**
  * Where "Find altitude" looks up the altitudes.
  */
@@ -61,5 +63,16 @@ public enum AltitudeSource {
      */
     public boolean usesOrs() {
         return this != SRTM_ONLY;
+    }
+
+    /**
+     * @return the same choice for GeoHelper's ElevationLookup
+     */
+    public ElevationSource elevationSource() {
+        return switch (this) {
+            case SRTM_FIRST -> ElevationSource.SRTM_FIRST;
+            case SRTM_ONLY -> ElevationSource.SRTM_ONLY;
+            case ORS_ONLY -> ElevationSource.ORS_ONLY;
+        };
     }
 }

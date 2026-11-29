@@ -37,6 +37,7 @@ import tf.geo.service.GeoServiceException;
 import tf.geo.service.NearbyPlace;
 import tf.geo.service.Place;
 import tf.geo.service.ReverseGeocoder;
+import tf.geo.service.Sleeper;
 import tf.geotagger.model.MediaFile;
 
 /**

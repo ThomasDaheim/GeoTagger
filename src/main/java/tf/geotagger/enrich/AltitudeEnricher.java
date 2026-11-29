@@ -30,29 +30,21 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.OptionalDouble;
 import java.util.function.BiConsumer;
 import tf.geo.LatLon;
+import tf.geo.service.ElevationLookup;
 import tf.geo.service.ElevationProvider;
-import tf.geo.service.GeoServiceException;
-import tf.geo.service.OpenRouteServiceElevationProvider;
+import tf.geo.service.Sleeper;
 import tf.geotagger.model.MediaFile;
 
 /**
  * Looks up the altitudes of files - each position once (no grid: the altitude changes within meters), first from the
  * local SRTM tiles, the gaps from openrouteservice in blocks with a pause between them and retries with growing
- * waits. Runs in a background thread.
+ * waits. Runs in a background thread. The lookup itself is GeoHelper's ElevationLookup (shared with GPXEditor since
+ * GeoHelper 1.1); here the files are mapped to their positions and the altitudes rounded to 0.1 m.
  */
 public final class AltitudeEnricher {
-    // waits before the 1st, 2nd and 3rd retry of a temporary problem
-    private static final List<Duration> RETRY_WAITS = List.of(Duration.ofSeconds(1), Duration.ofSeconds(2), Duration.ofSeconds(4));
-
-    private final ElevationProvider srtm;
-    private final ElevationProvider ors;
-    private final AltitudeSource source;
-    private final Sleeper sleeper;
-    private final Duration orsInterval;
+    private final ElevationLookup lookup;
 
     /**
      * @param srtm local SRTM tiles - may be null if the source doesn't use them
@@ -63,11 +55,7 @@ public final class AltitudeEnricher {
      */
     public AltitudeEnricher(ElevationProvider srtm, ElevationProvider ors, AltitudeSource source, Sleeper sleeper,
             Duration orsInterval) {
-        this.source = Objects.requireNonNull(source);
-        this.srtm = source.usesSrtm() ? Objects.requireNonNull(srtm) : null;
-        this.ors = source.usesOrs() ? Objects.requireNonNull(ors) : null;
-        this.sleeper = Objects.requireNonNull(sleeper);
-        this.orsInterval = Objects.requireNonNull(orsInterval);
+        this.lookup = new ElevationLookup(srtm, ors, source.elevationSource(), sleeper, orsInterval);
     }
 
     /**
@@ -83,90 +71,18 @@ public final class AltitudeEnricher {
                 positions.computeIfAbsent(new LatLon(file.latitude(), file.longitude()), position -> new ArrayList<>()).add(file);
             }
         }
-        final int total = positions.size();
-        final Map<LatLon, Double> found = new LinkedHashMap<>();
-        List<LatLon> open = new ArrayList<>(positions.keySet());
-        final List<LatLon> failedPositions = new ArrayList<>();
-        String problem = null;
-
-        if (source.usesSrtm() && !open.isEmpty()) {
-            // local files - a failure here is a broken tile folder, not worth retrying
-            try {
-                open = collect(open, srtm.elevations(open), found);
-            } catch (GeoServiceException ex) {
-                problem = ex.getMessage();
-            }
-            progress.accept(found.size(), total);
+        if (positions.isEmpty()) {
+            return new AltitudeRun(Map.of(), List.of(), List.of(), null);
         }
-
-        if (source.usesOrs() && !open.isEmpty()) {
-            final List<LatLon> missing = new ArrayList<>();
-            int done = found.size();
-            boolean stopped = false;
-            for (int start = 0; start < open.size(); start += OpenRouteServiceElevationProvider.BLOCK_SIZE) {
-                final List<LatLon> block = open.subList(start, Math.min(start + OpenRouteServiceElevationProvider.BLOCK_SIZE, open.size()));
-                if (stopped) {
-                    failedPositions.addAll(block);
-                    continue;
-                }
-                if (start > 0) {
-                    sleeper.sleep(orsInterval);
-                }
-                try {
-                    missing.addAll(collect(block, request(block), found));
-                } catch (GeoServiceException ex) {
-                    failedPositions.addAll(block);
-                    if (problem == null) {
-                        problem = ex.getMessage();
-                    }
-                    // further blocks would fail the same way - quota, key, or a problem that lasted through all
-                    // retries
-                    stopped = ex.kind() != GeoServiceException.Kind.FAILED;
-                }
-                done += block.size();
-                progress.accept(done, total);
-            }
-            open = missing;
-        } else if (problem != null) {
-            // SRTM failed and nothing else to ask
-            failedPositions.addAll(open);
-            open = List.of();
-        }
+        final ElevationLookup.Result result = lookup.lookup(new ArrayList<>(positions.keySet()), progress);
 
         final Map<MediaFile, Double> altitudes = new LinkedHashMap<>();
-        found.forEach((position, altitude) -> positions.get(position).forEach(file -> altitudes.put(file, altitude)));
+        result.found().forEach((position, altitude) -> positions.get(position)
+                .forEach(file -> altitudes.put(file, Math.round(altitude * 10) / 10.0)));
         final List<MediaFile> notFound = new ArrayList<>();
-        open.forEach(position -> notFound.addAll(positions.get(position)));
+        result.notFound().forEach(position -> notFound.addAll(positions.get(position)));
         final List<MediaFile> failed = new ArrayList<>();
-        failedPositions.forEach(position -> failed.addAll(positions.get(position)));
-        return new AltitudeRun(altitudes, notFound, failed, problem);
-    }
-
-    // with retries of temporary problems
-    private List<OptionalDouble> request(List<LatLon> block) throws GeoServiceException, InterruptedException {
-        for (int retry = 0; ; retry++) {
-            try {
-                return ors.elevations(block);
-            } catch (GeoServiceException ex) {
-                if (ex.kind() != GeoServiceException.Kind.RETRYABLE || retry >= RETRY_WAITS.size()) {
-                    throw ex;
-                }
-                sleeper.sleep(RETRY_WAITS.get(retry));
-            }
-        }
-    }
-
-    // the values found go into found (rounded to 0.1 m), the positions without value are returned
-    private static List<LatLon> collect(List<LatLon> asked, List<OptionalDouble> values, Map<LatLon, Double> found) {
-        final List<LatLon> missing = new ArrayList<>();
-        for (int i = 0; i < asked.size(); i++) {
-            final OptionalDouble value = values.get(i);
-            if (value.isPresent()) {
-                found.put(asked.get(i), Math.round(value.getAsDouble() * 10) / 10.0);
-            } else {
-                missing.add(asked.get(i));
-            }
-        }
-        return missing;
+        result.failed().forEach(position -> failed.addAll(positions.get(position)));
+        return new AltitudeRun(altitudes, notFound, failed, result.problem());
     }
 }

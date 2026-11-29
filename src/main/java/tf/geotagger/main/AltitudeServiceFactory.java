@@ -29,18 +29,15 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.List;
-import java.util.OptionalDouble;
-import tf.geo.LatLon;
 import tf.geo.service.ElevationProvider;
 import tf.geo.service.GeoServiceException;
 import tf.geo.service.JdkHttpTransport;
 import tf.geo.service.OpenRouteServiceElevationProvider;
+import tf.geo.service.Sleeper;
 import tf.geo.service.SrtmElevationProvider;
 import tf.geo.service.SrtmInterpolation;
 import tf.geotagger.enrich.AltitudeEnricher;
 import tf.geotagger.enrich.AltitudeSource;
-import tf.geotagger.enrich.Sleeper;
 
 /**
  * Builds the altitude sources chosen in the preferences.
@@ -115,22 +112,10 @@ final class AltitudeServiceFactory {
                 ors = provider;
                 interval = provider.minRequestInterval();
             } catch (GeoServiceException ex) {
-                ors = new MissingKey();
+                // stands in for openrouteservice without a key - tells the user only when it is needed
+                ors = ElevationProvider.unavailable("openrouteservice", NO_KEY);
             }
         }
         return new AltitudeEnricher(srtm, ors, source, sleeper, interval);
-    }
-
-    // stands in for openrouteservice without a key - tells the user only when it is needed
-    private static final class MissingKey implements ElevationProvider {
-        @Override
-        public List<OptionalDouble> elevations(List<LatLon> positions) throws GeoServiceException {
-            throw new GeoServiceException(GeoServiceException.Kind.CONFIGURATION, NO_KEY);
-        }
-
-        @Override
-        public String name() {
-            return "openrouteservice";
-        }
     }
 }
