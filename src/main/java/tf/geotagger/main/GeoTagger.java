@@ -139,7 +139,7 @@ import tf.geotagger.enrich.PlaceRun;
 import tf.geotagger.enrich.PlaceSummary;
 import tf.geotagger.enrich.PlaceValues;
 import tf.geotagger.files.FolderScanner;
-import tf.geotagger.metadata.ExifToolLocator;
+import tf.exiftool.ExifToolLocator;
 import tf.geotagger.metadata.MetadataReader;
 import tf.geotagger.metadata.MetadataWriter;
 import tf.geotagger.metadata.SaveResult;

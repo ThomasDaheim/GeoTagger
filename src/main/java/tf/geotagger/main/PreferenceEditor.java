@@ -60,8 +60,8 @@ import tf.geo.service.ReverseGeocoder;
 import tf.geo.service.SrtmFormat;
 import tf.geo.service.SrtmInterpolation;
 import tf.geotagger.enrich.AltitudeSource;
-import tf.geotagger.enrich.PlaceService;
-import tf.geotagger.metadata.ExifToolLocator;
+import tf.geo.service.PlaceService;
+import tf.exiftool.ExifToolLocator;
 import tf.helper.javafx.AbstractStage;
 
 /**

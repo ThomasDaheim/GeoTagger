@@ -25,12 +25,10 @@
  */
 package tf.geotagger.main;
 
-import tf.geo.service.GeoNamesReverseGeocoder;
 import tf.geo.service.GeoServiceException;
-import tf.geo.service.JdkHttpTransport;
-import tf.geo.service.MapboxReverseGeocoder;
+import tf.geo.service.PlaceService;
 import tf.geo.service.ReverseGeocoder;
-import tf.geotagger.enrich.PlaceService;
+import tf.geo.service.ReverseGeocoders;
 
 /**
  * Builds the reverse geocoder chosen in the preferences.
@@ -58,13 +56,8 @@ final class PlaceServiceFactory {
      */
     static ReverseGeocoder create(PlaceService service, String geoNamesUser, String mapboxToken, String language)
             throws GeoServiceException {
-        final String trimmedLanguage = language == null ? "" : language.trim();
-        return switch (service) {
-            case MAPBOX -> new MapboxReverseGeocoder(credential(mapboxToken,
-                    "Please enter your Mapbox access token in the preferences"), trimmedLanguage, new JdkHttpTransport());
-            case GEONAMES -> new GeoNamesReverseGeocoder(credential(geoNamesUser,
-                    "Please enter your GeoNames user name in the preferences"), trimmedLanguage, new JdkHttpTransport());
-        };
+        // plan 2b: the choice of the service lives in GeoHelper - GPXEditor uses it as well
+        return ReverseGeocoders.create(service, geoNamesUser, mapboxToken, language);
     }
 
     /**
@@ -87,13 +80,5 @@ final class PlaceServiceFactory {
      */
     static String language() {
         return GeoTaggerPreferences.PLACE_LANGUAGE.getAsString().trim();
-    }
-
-    private static String credential(String text, String missing) throws GeoServiceException {
-        final String value = text == null ? "" : text.trim();
-        if (value.isEmpty()) {
-            throw new GeoServiceException(GeoServiceException.Kind.CONFIGURATION, missing);
-        }
-        return value;
     }
 }

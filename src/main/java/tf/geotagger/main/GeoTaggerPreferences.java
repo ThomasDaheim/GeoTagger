@@ -29,7 +29,7 @@ import java.util.prefs.Preferences;
 import tf.geo.service.SrtmFormat;
 import tf.geo.service.SrtmInterpolation;
 import tf.geotagger.enrich.AltitudeSource;
-import tf.geotagger.enrich.PlaceService;
+import tf.geo.service.PlaceService;
 import tf.geotagger.model.FileFilter;
 import tf.geotagger.sync.TrackSource;
 import tf.helper.general.IPreferencesStore;

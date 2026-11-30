@@ -76,7 +76,7 @@ dependencies {
 
     // our own helper libraries
     implementation 'tf.JavaHelper:JavaHelper:1.18'
-    implementation 'tf.ExifToolHelper:ExifToolHelper:1.0'
+    implementation 'tf.ExifToolHelper:ExifToolHelper:1.1'
     implementation 'tf.GeoHelper:GeoHelper:1.1'
 
     // same look as GPXEditor
