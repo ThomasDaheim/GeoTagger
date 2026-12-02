@@ -249,6 +249,8 @@ tasks.withType(Test).configureEach {
 }
 
 tasks.named('test', Test) {
+    // no map tiles from the network (GeoHelper 1.1, plan 3a of GPXEditor) - not for wikiScreenshots
+    systemProperty 'tf.geo.map.offlineTiles', 'true'
     useJUnitPlatform {
         if (!testsFiltered) {
             excludeTags 'UI', 'Screenshots'
@@ -273,6 +275,8 @@ def configureUiTests = { Test task ->
     // with the configuration cache Gradle runs tasks of one project in parallel - the unit tests and the UI tests share
     // the preferences node tf/geotagger/test, the unit tests come first (final review of plan 11b)
     task.mustRunAfter 'test'
+    // no map tiles from the network (GeoHelper 1.1, plan 3a of GPXEditor) - the screenshots of the wiki load them
+    task.systemProperty 'tf.geo.map.offlineTiles', 'true'
     // a test passing in the second attempt makes the run green - it is listed in the report as flaky (plan 11b)
     task.retry {
         maxRetries = 1
